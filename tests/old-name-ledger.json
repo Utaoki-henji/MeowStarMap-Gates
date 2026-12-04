@@ -101,13 +101,13 @@
   "expectedTotal": 158,
   "allowed": {
     "ARCHITECTURE.en.md": {
-      "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名），以及「门禁仓库」相关段落写出的门禁项目名 NikkiGallery-Gates",
+      "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名），以及「门禁仓库」相关段落写出的门禁项目名 MeowStarMap-Gates",
       "hits": {
         "NikkiGallery": 3
       }
     },
     "ARCHITECTURE.md": {
-      "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名），以及「门禁仓库」相关段落写出的门禁项目名 NikkiGallery-Gates",
+      "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名），以及「门禁仓库」相关段落写出的门禁项目名 MeowStarMap-Gates",
       "hits": {
         "NikkiGallery": 3
       }
@@ -347,55 +347,55 @@
       }
     },
     "scripts/sync-e2e/launch-args.ts": {
-      "reason": "注释/文档必须点名门禁仓库 NikkiGallery-Gates（说明计划与报告的归档去向）",
+      "reason": "注释/文档必须点名门禁仓库 MeowStarMap-Gates（说明计划与报告的归档去向）",
       "hits": {
         "NikkiGallery": 1
       }
     },
     "scripts/sync-e2e/launch-server.ts": {
-      "reason": "注释/文档必须点名门禁仓库 NikkiGallery-Gates（说明计划与报告的归档去向）",
+      "reason": "注释/文档必须点名门禁仓库 MeowStarMap-Gates（说明计划与报告的归档去向）",
       "hits": {
         "NikkiGallery": 1
       }
     },
     "src/renderer/vite-env.d.ts": {
-      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 NikkiGallery-Gates 说明归档去向",
+      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 MeowStarMap-Gates 说明归档去向",
       "hits": {
         "NikkiGallery": 1
       }
     },
     "scripts/__tests__/emit-perf-readings.test.ts": {
-      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 NikkiGallery-Gates 说明归档去向",
+      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 MeowStarMap-Gates 说明归档去向",
       "hits": {
         "NikkiGallery": 1
       }
     },
     "scripts/__tests__/media-page-limit-guard.test.ts": {
-      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 NikkiGallery-Gates 说明归档去向",
+      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 MeowStarMap-Gates 说明归档去向",
       "hits": {
         "NikkiGallery": 1
       }
     },
     "e2e/__tests__/dist-guard.test.ts": {
-      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 NikkiGallery-Gates 说明归档去向",
+      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 MeowStarMap-Gates 说明归档去向",
       "hits": {
         "NikkiGallery": 1
       }
     },
     "e2e/__tests__/launch-env.test.ts": {
-      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 NikkiGallery-Gates 说明归档去向",
+      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 MeowStarMap-Gates 说明归档去向",
       "hits": {
         "NikkiGallery": 1
       }
     },
     "e2e/__tests__/nikkisync-guard.test.ts": {
-      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 NikkiGallery-Gates 说明归档去向",
+      "reason": "计划/报告已迁门禁仓，注释与文档必须点名 MeowStarMap-Gates 说明归档去向",
       "hits": {
         "NikkiGallery": 1
       }
     },
     "scripts/i18n/extract-i18n.ts": {
-      "reason": "计划/报告/参考文档已迁门禁仓，注释与文案必须点名 NikkiGallery-Gates 说明归档去向",
+      "reason": "计划/报告/参考文档已迁门禁仓，注释与文案必须点名 MeowStarMap-Gates 说明归档去向",
       "hits": {
         "NikkiGallery": 1
       }

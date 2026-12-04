@@ -144,8 +144,8 @@ describe('流水线与发布面的产品名', () => {
     expect(wf).toContain('npm --prefix .cache/NikkiSync ci')
     expect(wf).toContain('npm --prefix .cache/NikkiSync run build')
     expect(wf).toContain('npm run link:nikkisync')
-    // verify:nikkisync 属 PR 门禁，已移到 NikkiGallery-Gates；CI 只保留构建链路。
-    expect(wf).toContain('NikkiGallery-Gates')
+    // verify:nikkisync 属 PR 门禁，已移到 MeowStarMap-Gates；CI 只保留构建链路。
+    expect(wf).toContain('MeowStarMap-Gates')
     expect(wf).toContain('npm run build:installer')
     // 产物校验已随门禁外置；CI 只保证能打包，校验在提 PR 前跑
     expect(wf).not.toContain('npm run verify:dist')
@@ -318,7 +318,7 @@ describe('开发自检脚本的自称', () => {
       return n + (wide ? 2 : 1)
     }, 0)
 
-  // doctor.ts 已迁到可选门禁仓库 NikkiGallery-Gates；文件不在时跳过（门禁仓有同名用例）。
+  // doctor.ts 已迁到可选门禁仓库 MeowStarMap-Gates；文件不在时跳过（门禁仓有同名用例）。
   const doctorMoved = !existsSync(new URL('doctor.ts', new URL('../../scripts/', selfUrl)))
   it.skipIf(doctorMoved)('doctor 横幅取带空格的英文品牌形，且与上下边框显示宽度相等', () => {
     const lines = read('scripts/doctor.ts').split('\n')

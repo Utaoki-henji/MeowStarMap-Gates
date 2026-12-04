@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * NiKiGallery 门禁 CLI —— 只用于「向主仓库提交 PR 前的硬性检查」。
+ * MeowStarMap-Gates 门禁 CLI —— 只用于「向主仓库提交 PR 前的硬性检查」。
  *
  * 用法：
  *   node ../MeowStarMap-Gates/src/cli.mjs <gate> [--repo <path>] [-- <透传参数>]
@@ -62,7 +62,7 @@ const COMBOS = {
 
 function usage() {
   const lines = [
-    'NiKiGallery 门禁（可选项目；只在向主仓库提交 PR 前跑）',
+    'MeowStarMap-Gates 门禁（可选项目；只在向主仓库提交 PR 前跑）',
     '',
     '用法:',
     '  node ../MeowStarMap-Gates/src/cli.mjs <gate|all> [--repo <path>] [-- <参数>]',
@@ -72,7 +72,7 @@ function usage() {
   for (const [name, g] of Object.entries(GATES)) lines.push(`  ${name.padEnd(18)} ${g.desc}`)
   lines.push('  all                PR 前完整门禁（推荐）')
   lines.push('')
-  lines.push('目标仓库: --repo <path> 或环境变量 NIKKI_GATE_TARGET_REPO，缺省从当前目录向上查找。')
+  lines.push('目标仓库: --repo <path> 或环境变量 MEOWSTARMAP_GATE_TARGET_REPO，缺省从当前目录向上查找。')
   return lines.join('\n')
 }
 
@@ -133,7 +133,7 @@ function runGate(name, { repo, passthrough }) {
   const args = [...(gate.args ?? []), ...passthrough]
 
   const env = { ...process.env }
-  if (repo) env.NIKKI_GATE_TARGET_REPO = path.resolve(repo)
+  if (repo) env.MEOWSTARMAP_GATE_TARGET_REPO = path.resolve(repo)
 
   const { cmd, cmdArgs } = gate.node
     ? { cmd: process.execPath, cmdArgs: [file, ...args] }

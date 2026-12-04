@@ -1,4 +1,4 @@
-# NiKiGallery Gates
+# MeowStarMap-Gates
 
 [![Node](https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -96,9 +96,9 @@ node ../MeowStarMap-Gates/src/cli.mjs docs:links --repo ../MeowStarMap
 按以下优先级确定目标仓库：
 
 1. 命令行参数 `--repo <path>`
-2. 环境变量 `NIKKI_GATE_TARGET_REPO`
+2. 环境变量 `MEOWSTARMAP_GATE_TARGET_REPO`
 3. 从当前目录向上查找（同时含 `package.json` 与 `src/main`）
-4. 同级目录 `../MeowStarMap`（兼容 `../meowstarmap` / `../NikkiGallery` 等历史目录名）
+4. 同级目录 `../MeowStarMap`（兼容 `../meowstarmap`）
 
 ## 目录结构
 

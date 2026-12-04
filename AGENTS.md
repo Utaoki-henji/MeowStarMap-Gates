@@ -1,4 +1,4 @@
-# AGENTS.md — NiKiGallery 门禁项目
+# AGENTS.md — MeowStarMap-Gates 门禁项目
 
 本文件写给 Agent。**先读这一句：本项目只在「向主仓库提交 PR 前」使用，日常改产品代码时不需要读、不需要检出、不需要安装。**
 
@@ -6,7 +6,7 @@
 
 | 场景 | 动作 |
 | --- | --- |
-| 日常改 NiKiGallery 代码 | **不要**碰本项目。在产品仓库跑 `npm run lint` / `npm run typecheck` / `npm run typecheck:e2e` / `npm test`。 |
+| 日常改 MeowStarMap 代码 | **不要**碰本项目。在产品仓库跑 `npm run lint` / `npm run typecheck` / `npm run typecheck:e2e` / `npm test`。 |
 | 准备向主仓库提 PR | 在本机检出本项目 → `npm install` → 到产品仓库根跑 `npm run gate:all`，全绿再提 PR。 |
 | 门禁自身要改 | 在本项目改 `src/gates/*` 或 `tests/*`，跑下面的门禁自测命令。 |
 
@@ -33,9 +33,9 @@ npm run gate:all
 **目标仓库怎么找**（`src/repo-root.ts`，四条候选按序）：
 
 1. 命令行 `--repo <path>`
-2. 环境变量 `NIKKI_GATE_TARGET_REPO`
+2. 环境变量 `MEOWSTARMAP_GATE_TARGET_REPO`
 3. 从 `cwd` 向上找「同时含 `package.json` 与 `src/main`」的目录
-4. 本项目**同级**目录 `../MeowStarMap`（兼容 `meowstarmap` / `NikkiGallery` / `nikkigallery`）
+4. 本项目**同级**目录 `../MeowStarMap`（兼容 `meowstarmap`）
 
 四条都落空才报错，不回退到本项目自身（否则会把「没找到仓库」判成全部合规）。所以 `npx vitest run` 在本项目根直接跑即可，不需要额外配置。
 
@@ -43,7 +43,7 @@ npm run gate:all
 
 ```text
 src/cli.mjs              门禁入口（子进程转发到 src/gates/*）
-src/repo-root.ts         目标仓库解析（--repo / NIKKI_GATE_TARGET_REPO / 向上查找 / 同级检出）
+src/repo-root.ts         目标仓库解析（--repo / MEOWSTARMAP_GATE_TARGET_REPO / 向上查找 / 同级检出）
 src/gates/*.ts           门禁实现（自产品仓库迁入，仅改仓库根解析）
 tests/*.test.ts          门禁单测（自产品仓库迁入，路径基改为目标仓库）
 ```

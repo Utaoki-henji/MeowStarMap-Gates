@@ -1,11 +1,11 @@
 {
-  "name": "nikkigallery-gates",
+  "name": "meowstarmap-gates",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "NiKiGallery 可选门禁集：只在向主仓库提交 PR 前做硬性检查",
+  "description": "喵星图可选门禁集：只在向主仓库提交 PR 前做硬性检查",
   "bin": {
-    "nk-gates": "src/cli.mjs"
+    "msm-gates": "src/cli.mjs"
   },
   "scripts": {
     "gate": "node src/cli.mjs",

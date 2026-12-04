@@ -49,6 +49,6 @@ describe('发布链契约', () => {
     expect(workflow).toContain('MEOWSTARMAP_E2E_PACKAGED_DIR: .cache/e2e-packaged/win-unpacked')
     expect(workflow).not.toContain('npm run verify:dist')
     expect(workflow).not.toContain('npm run verify:release')
-    expect(workflow).toContain('NikkiGallery-Gates')
+    expect(workflow).toContain('MeowStarMap-Gates')
   })
 })

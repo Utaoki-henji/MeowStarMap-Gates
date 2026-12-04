@@ -6,7 +6,7 @@ export const GATE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url
 
 /**
  * 目标仓库判定：必须同时具备 package.json 与 src/main。
- * 只靠 package.json 名字会把门禁包自身（nikkigallery-gates）误判成目标仓库。
+ * 只靠 package.json 名字会把门禁包自身（meowstarmap-gates）误判成目标仓库。
  */
 function looksLikeTargetRepo(dir: string): boolean {
   if (!fs.existsSync(path.join(dir, 'package.json'))) return false
@@ -27,7 +27,7 @@ let cached: string | undefined
 
 /**
  * 解析目标仓库根目录。优先级：
- *   1. `NIKKI_GATE_TARGET_REPO` 环境变量（CLI 注入；单元测试由 vitest setup 注入）
+ *   1. `MEOWSTARMAP_GATE_TARGET_REPO` 环境变量（CLI 注入；单元测试由 vitest setup 注入）
  *   2. 命令行 `--repo <path>`
  *   3. 从 `process.cwd()` 向上查找同时含 package.json 与 src/main 的目录
  *
@@ -36,7 +36,7 @@ let cached: string | undefined
 export function resolveRepoRoot(fromUrl?: string): string {
   if (cached) return cached
 
-  const envRoot = process.env.NIKKI_GATE_TARGET_REPO
+  const envRoot = process.env.MEOWSTARMAP_GATE_TARGET_REPO
   if (envRoot && envRoot.trim()) {
     cached = path.resolve(envRoot)
     return cached
@@ -61,7 +61,7 @@ export function resolveRepoRoot(fromUrl?: string): string {
 
   // 4. 同级检出：门禁仓库与产品仓库并排放时，单测可直接跑，不必配环境变量
   const gateRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-  for (const name of ['MeowStarMap', 'meowstarmap', 'NikkiGallery', 'nikkigallery']) {
+  for (const name of ['MeowStarMap', 'meowstarmap']) {
     const sibling = path.join(path.dirname(gateRoot), name)
     if (looksLikeTargetRepo(sibling)) {
       cached = sibling
@@ -71,12 +71,12 @@ export function resolveRepoRoot(fromUrl?: string): string {
 
   const where = fromUrl ? `（调用点：${fromUrl}）` : ''
   throw new Error(
-    `无法定位目标仓库根目录${where}。请用 \`--repo <path>\` 或环境变量 NIKKI_GATE_TARGET_REPO 指定产品仓库检出目录。`,
+    `无法定位目标仓库根目录${where}。请用 \`--repo <path>\` 或环境变量 MEOWSTARMAP_GATE_TARGET_REPO 指定产品仓库检出目录。`,
   )
 }
 
 /**
  * 目标仓库根目录的默认实例。
- * 经 CLI 启动时 NIKKI_GATE_TARGET_REPO 已就绪；手动 `tsx src/gates/xxx.ts` 时按 cwd 向上查找。
+ * 经 CLI 启动时 MEOWSTARMAP_GATE_TARGET_REPO 已就绪；手动 `tsx src/gates/xxx.ts` 时按 cwd 向上查找。
  */
 export const ROOT = resolveRepoRoot()
