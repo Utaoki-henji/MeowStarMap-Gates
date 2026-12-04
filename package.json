@@ -10,18 +10,16 @@
   "scripts": {
     "gate": "node src/cli.mjs",
     "gate:all": "node src/cli.mjs all",
+    "gate:framework": "node src/cli.mjs docs:links && node src/cli.mjs verify:full",
+    "gate:plugin": "node src/cli.mjs plugin",
     "test": "vitest run --testTimeout=60000 --hookTimeout=60000",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
-    "eslint": "^9.39.1",
-    "jsdom": "^29.1.1",
-    "prettier": "^3.10.1",
     "tsx": "^4.20.7",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.4",
-    "yaml": "^2.9.1"
+    "vitest": "^3.2.4"
   },
   "engines": {
     "node": ">=20"

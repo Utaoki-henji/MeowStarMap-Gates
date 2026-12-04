@@ -234,7 +234,7 @@ describe('真实仓库契约：被跟踪文档不留死引用', () => {
 
   it('确实扫描到被跟踪 markdown（防止 glob 失效导致闸门空转）', () => {
     const { totals } = runCheck()
-    // 非开发类 md 已归档到门禁仓 docs/，本仓只剩开发文档（当前 40 份左右）
-    expect(totals.docs).toBeGreaterThan(25)
+    // 当前 monorepo 只保留开发文档（根 README/AGENTS/docs + 各子项目 README），legacy 跳过
+    expect(totals.docs).toBeGreaterThan(5)
   })
 })

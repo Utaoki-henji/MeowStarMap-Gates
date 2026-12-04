@@ -4,13 +4,37 @@ import { fileURLToPath } from 'node:url'
 
 export const GATE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-/**
- * 目标仓库判定：必须同时具备 package.json 与 src/main。
- * 只靠 package.json 名字会把门禁包自身（meowstarmap-gates）误判成目标仓库。
- */
+export const CLIENT_DIR = 'meow-star-map'
+export const ADMIN_DIR = 'meow-star-map-admin'
+
+function existsFile(p: string): boolean {
+  return fs.existsSync(p) && fs.statSync(p).isFile()
+}
+
+function existsDir(p: string): boolean {
+  return fs.existsSync(p) && fs.statSync(p).isDirectory()
+}
+
+/** 客户端根（旧单仓或 monorepo 子目录）：package.json + src/main */
+function isClientRoot(dir: string): boolean {
+  return existsFile(path.join(dir, 'package.json')) && existsDir(path.join(dir, 'src', 'main'))
+}
+
+/** monorepo 根：meow-star-map/package.json + meow-star-map/src/main */
+export function isWorkspaceRoot(dir: string): boolean {
+  const client = path.join(dir, CLIENT_DIR)
+  return isClientRoot(client)
+}
+
 function looksLikeTargetRepo(dir: string): boolean {
-  if (!fs.existsSync(path.join(dir, 'package.json'))) return false
-  return fs.existsSync(path.join(dir, 'src', 'main'))
+  return isWorkspaceRoot(dir) || isClientRoot(dir)
+}
+
+/** 传入客户端根时归一到 workspace 根；旧单仓保持不变 */
+function normalizeWorkspace(dir: string): string {
+  if (isWorkspaceRoot(dir)) return dir
+  if (isClientRoot(dir) && path.basename(dir) === CLIENT_DIR) return path.dirname(dir)
+  return dir
 }
 
 function fromArgv(): string | undefined {
@@ -26,32 +50,32 @@ function fromArgv(): string | undefined {
 let cached: string | undefined
 
 /**
- * 解析目标仓库根目录。优先级：
- *   1. `MEOWSTARMAP_GATE_TARGET_REPO` 环境变量（CLI 注入；单元测试由 vitest setup 注入）
- *   2. 命令行 `--repo <path>`
- *   3. 从 `process.cwd()` 向上查找同时含 package.json 与 src/main 的目录
- *
- * 找不到时抛错而不是退回门禁包自身——避免把「没找到仓库」误判成「全部合规」。
+ * 解析产品仓库的 workspace 根。
+ * 优先级：环境变量 → `--repo` → 从 cwd 向上查找 → 同级检出。
+ * 支持两种形态：
+ *   - monorepo：根下有 `meow-star-map/`（当前架构）
+ *   - 旧单仓：根下直接是 `package.json` + `src/main`（历史兼容）
+ * 找不到时抛错，绝不回退到门禁仓自身。
  */
 export function resolveRepoRoot(fromUrl?: string): string {
   if (cached) return cached
 
   const envRoot = process.env.MEOWSTARMAP_GATE_TARGET_REPO
   if (envRoot && envRoot.trim()) {
-    cached = path.resolve(envRoot)
+    cached = normalizeWorkspace(path.resolve(envRoot))
     return cached
   }
 
   const argRoot = fromArgv()
   if (argRoot && argRoot.trim()) {
-    cached = path.resolve(argRoot)
+    cached = normalizeWorkspace(path.resolve(argRoot))
     return cached
   }
 
   let dir = process.cwd()
   for (;;) {
     if (looksLikeTargetRepo(dir)) {
-      cached = dir
+      cached = normalizeWorkspace(dir)
       return cached
     }
     const parent = path.dirname(dir)
@@ -59,12 +83,10 @@ export function resolveRepoRoot(fromUrl?: string): string {
     dir = parent
   }
 
-  // 4. 同级检出：门禁仓库与产品仓库并排放时，单测可直接跑，不必配环境变量
-  const gateRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   for (const name of ['MeowStarMap', 'meowstarmap']) {
-    const sibling = path.join(path.dirname(gateRoot), name)
+    const sibling = path.join(path.dirname(GATE_ROOT), name)
     if (looksLikeTargetRepo(sibling)) {
-      cached = sibling
+      cached = normalizeWorkspace(sibling)
       return cached
     }
   }
@@ -75,8 +97,25 @@ export function resolveRepoRoot(fromUrl?: string): string {
   )
 }
 
-/**
- * 目标仓库根目录的默认实例。
- * 经 CLI 启动时 MEOWSTARMAP_GATE_TARGET_REPO 已就绪；手动 `tsx src/gates/xxx.ts` 时按 cwd 向上查找。
- */
+/** workspace 根（docs / README / AGENTS / legacy 所在目录） */
 export const ROOT = resolveRepoRoot()
+
+/** 客户端根：monorepo 下是 `<ROOT>/meow-star-map`，旧单仓下等于 ROOT */
+export const CLIENT_ROOT = isWorkspaceRoot(ROOT)
+  ? path.join(ROOT, CLIENT_DIR)
+  : ROOT
+
+export const ADMIN_ROOT = path.join(ROOT, ADMIN_DIR)
+export const SERVER_ROOT = path.join(ADMIN_ROOT, 'server')
+export const WEB_ROOT = path.join(ADMIN_ROOT, 'web')
+export const INSTALLER_ROOT = path.join(CLIENT_ROOT, 'installer')
+
+/** git 路径是 workspace 相对；转成客户端相对路径（不在客户端下返回 null） */
+export function clientRelativePath(workspacePath: string): string | null {
+  const normalized = workspacePath.replace(/\\/g, '/')
+  if (CLIENT_ROOT === ROOT) return normalized
+  const prefix = path.relative(ROOT, CLIENT_ROOT).replace(/\\/g, '/')
+  if (normalized === prefix) return ''
+  if (normalized.startsWith(`${prefix}/`)) return normalized.slice(prefix.length + 1)
+  return null
+}

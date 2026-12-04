@@ -36,9 +36,9 @@
  */
 import * as path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { resolveRepoRoot } from '../repo-root'
+import { CLIENT_ROOT, INSTALLER_ROOT, SERVER_ROOT, WEB_ROOT, resolveRepoRoot } from '../repo-root'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = resolveRepoRoot(import.meta.url)
@@ -69,9 +69,11 @@ export interface FileFindings {
   advisory: RefCheckResult[]
 }
 
-/** 本机留存区前缀：与仓库 `.gitignore` 保持一致，新增 AI 工具目录时同步这里 */
+/** 不参与门禁扫描的路径：本机留存区 + 冻结的旧版代码 + 本机计划 */
 const IGNORED_LOCAL_PREFIXES = [
+  'legacy',
   'docs/archive',
+  'docs/plans',
   '.qoder',
   '.zcode',
   '.codebuddy',
@@ -388,7 +390,8 @@ export function classifyRef(
   sourceFile: string,
   tracked: ReadonlySet<string>,
   prefixes: readonly string[],
-  declaredScope = false
+  declaredScope = false,
+  rootPrefixes: readonly string[] = []
 ): RefCheckResult {
   if (EXTERNAL_PROTOCOLS.some((p) => ref.raw.startsWith(p)) || ref.raw.startsWith('#')) {
     return { ...ref, verdict: 'external', resolved: '' }
@@ -397,7 +400,16 @@ export function classifyRef(
   const cands = candidatePaths(ref.raw, sourceFile)
   if (cands.length === 0) return { ...ref, verdict: 'external', resolved: '' }
 
-  if (cands.some((c) => hitsTracked(c, tracked, prefixes))) {
+  // monorepo 文档常用「客户端/后台根相对」写法（src/main/...），这里补上各项目根前缀
+  const expanded = [...cands]
+  for (const root of rootPrefixes) {
+    for (const candidate of cands) {
+      if (candidate.startsWith('../')) continue
+      expanded.push(`${root}/${candidate}`.replace(/\/+/g, '/'))
+    }
+  }
+
+  if (expanded.some((c) => hitsTracked(c, tracked, prefixes))) {
     return { ...ref, verdict: 'ok', resolved: cands[0] }
   }
 
@@ -424,11 +436,12 @@ export function checkDocument(
   file: string,
   mdText: string,
   tracked: ReadonlySet<string>,
-  prefixes: readonly string[]
+  prefixes: readonly string[],
+  rootPrefixes: readonly string[] = []
 ): FileFindings {
   const declaredScope = hasScopeDeclaration(mdText)
   const results = extractRefs(mdText).map((ref) =>
-    classifyRef(ref, file, tracked, prefixes, declaredScope)
+    classifyRef(ref, file, tracked, prefixes, declaredScope, rootPrefixes)
   )
   const advisory = results.filter(
     (r) =>
@@ -458,6 +471,15 @@ function gitLines(args: string[]): string[] {
   return out.split('\0').filter(Boolean)
 }
 
+/** monorepo 各项目根（相对 workspace），供「客户端/后台根相对」路径解析 */
+function projectRootPrefixes(): string[] {
+  const roots = [CLIENT_ROOT, SERVER_ROOT, WEB_ROOT, INSTALLER_ROOT]
+  return roots
+    .filter((root) => existsSync(root))
+    .map((root) => path.relative(ROOT, root).replace(/\\/g, '/'))
+    .filter((prefix) => prefix !== '' && !prefix.startsWith('..'))
+}
+
 export interface CheckTotals {
   docs: number
   dead: number
@@ -467,23 +489,25 @@ export interface CheckTotals {
 export function runCheck(): { files: FileFindings[]; totals: CheckTotals } {
   const tracked = listTrackedPaths()
   const prefixes = [...tracked]
+  const rootPrefixes = projectRootPrefixes()
+  const docs = listTrackedMarkdown().filter((file) => !underPrefix(file, IGNORED_LOCAL_PREFIXES))
   const files: FileFindings[] = []
 
-  for (const file of listTrackedMarkdown()) {
+  for (const file of docs) {
     let text: string
     try {
       text = readFileSync(path.join(ROOT, file), 'utf8')
     } catch {
       continue
     }
-    const findings = checkDocument(file, text, tracked, prefixes)
+    const findings = checkDocument(file, text, tracked, prefixes, rootPrefixes)
     if (findings.dead.length > 0 || findings.advisory.length > 0) files.push(findings)
   }
 
   return {
     files,
     totals: {
-      docs: listTrackedMarkdown().length,
+      docs: docs.length,
       dead: files.reduce((n, f) => n + f.dead.length, 0),
       advisory: files.reduce((n, f) => n + f.advisory.length, 0)
     }
@@ -493,7 +517,8 @@ export function runCheck(): { files: FileFindings[]; totals: CheckTotals } {
 const VERDICT_LABEL: Record<string, string> = {
   'ignored-local': '指向本机留存区',
   'annotated-gone': '同行已交代去向',
-  'upstream-scope': '文档已声明路径作用域'
+  'upstream-scope': '文档已声明路径作用域',
+  moved: '已迁出门禁仓'
 }
 
 function main(): void {

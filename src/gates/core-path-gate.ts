@@ -1,68 +1,61 @@
 /**
  * 核心路径授权闸门（提交面 diff 判定）
  *
- * 与 ESLint 的 local/core-path-guard 构成两层闸门（口径见 AGENTS.md「核心路径保护」）：
- *   - ESLint（静态格式护栏）：不强制要求 @core-change 授权注释存在；一旦存在，
- *     校验「至多一条、原因非空、不得为批量占位文案」。
- *   - 本脚本（提交面闸门）：对本次 diff（pre-commit 为暂存区，verify 为工作区）判定
- *     「受保护文件存在实质改动 ⇒ 必须同批新增一行含真实原因的授权注释」，
- *     让授权与改动建立关联，而不是一次恒真的存在性检查。
+ * 受保护范围对齐产品仓 AGENTS.md「宿主架构只读」：除架构开发者本人外，
+ * 他人/AI 不得直接改宿主代码；确需改动时先提 issue，授权后在 diff 里带一行
+ * `// @core-change: <本次真实原因>`（或 CSS 用 `/* @core-change: ... *\/`）。
  *
  * 用法：
- *   tsx scripts/core-path-gate.ts            # 工作区 diff（git diff HEAD + 未跟踪新文件）
- *   tsx scripts/core-path-gate.ts --staged   # 暂存区 diff（pre-commit 使用）
- *   tsx scripts/core-path-gate.ts a.ts b.ts  # 仅检查指定文件（自动过滤出受保护路径）
+ *   tsx src/gates/core-path-gate.ts            # 工作区 diff
+ *   tsx src/gates/core-path-gate.ts --staged   # 暂存区 diff
+ *   tsx src/gates/core-path-gate.ts a.ts b.ts  # 仅检查指定文件（客户端相对路径）
  *
  * 退出码：0 通过/跳过；1 存在违规。
- * 本模块同时导出纯函数供 scripts/__tests__/core-path-gate.test.ts 单测；
- * CLI 仅在以脚本方式直接运行时启动。
- * 安全约定：所有 git 调用的参数数组均为字面量，唯一的动态值（文件路径）
- * 一律置于 `--` 之后的位置参数位，不接受选项注入；参与判定的路径已先经
- * isProtectedPath 白名单过滤。
  */
 
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { CLIENT_ROOT, ROOT, clientRelativePath } from '../repo-root'
 
-/** 与 eslint.config.js 中 core-path-guard 各块的 files 并集保持一致（漂移由单测守护） */
+/** 客户端内的宿主架构路径（相对 meow-star-map/） */
 export const PROTECTED_DIRS = [
-  'src/main/preload/api',
-  'src/main/ipc/handlers',
-  'src/main/services',
-  'src/shared/errors'
+  'src/main',
+  'src/preload',
+  'src/renderer',
+  'src/shared/contracts',
+  'src/shared/plugin-kernel',
+  'src/shared/plugin-sdk',
+  'src/shared/theme',
+  'plugins-builtin/core-ui',
 ] as const
 
-/** 同上，glob 形态（用于文档与对外展示） */
 export const PROTECTED_GLOBS = [
-  'src/main/preload/api/**/*.ts',
-  'src/main/ipc/handlers/**/*.ts',
-  'src/main/services/**/*.ts',
-  'src/shared/errors/**/*.ts'
+  'src/main/**/*.{ts,tsx,css}',
+  'src/preload/**/*.{ts,tsx,css}',
+  'src/renderer/**/*.{ts,tsx,css}',
+  'src/shared/contracts/**/*.{ts,tsx,css}',
+  'src/shared/plugin-kernel/**/*.{ts,tsx,css}',
+  'src/shared/plugin-sdk/**/*.{ts,tsx,css}',
+  'src/shared/theme/**/*.{ts,tsx,css}',
+  'plugins-builtin/core-ui/**/*.{ts,tsx,css}',
 ] as const
 
 /** 批量初始化占位文案：任何新增授权注释都不得再使用（避免恒真前置条件回归） */
 export const BATCH_INIT_REASON = '核心路径保护规则初始化'
 
-const HANDLERS_DIR = 'src/main/ipc/handlers'
-
-const AUTH_COMMENT_RE = /^\s*\/\/\s*@core-change:\s?(.*)$/
+const AUTH_COMMENT_RE = /^\s*(?:\/\/|\/\*|<!--)\s*@core-change:\s?(.*?)(?:\*\/|-->)?\s*$/
 
 export interface ParsedDiff {
-  /** 新增行内容（不含 diff 的 +/- 标记） */
   added: string[]
-  /** 删除行内容（不含 diff 的 +/- 标记） */
   removed: string[]
   isNewFile: boolean
   isDeleted: boolean
 }
 
 export interface DiffAnalysis {
-  /** 是否存在授权注释之外的实质增删（空行与授权注释行本身不计） */
   substantive: boolean
-  /** 本次 diff 新增授权注释的原因列表 */
   addedAuthReasons: string[]
-  /** 本次 diff 移除的授权注释行数（清理过期标记属合法操作） */
   removedAuthCount: number
   isNewFile: boolean
   isDeleted: boolean
@@ -72,7 +65,6 @@ export type GateViolationType = 'missing-auth' | 'empty-reason' | 'batch-text'
 
 export interface GateEntry {
   path: string
-  /** git name-status 的状态位（A/M/R…；D 表示删除） */
   status: string
   analysis: DiffAnalysis
 }
@@ -84,31 +76,23 @@ export interface GateViolation {
 }
 
 /**
- * 判定路径是否处于核心路径保护范围内。
- * 口径对齐 eslint.config.js：4 个受保护目录下的 .ts；
- * 排除 *.test.ts / *.spec.ts / __tests__/（测试豁免块）与 handlers 下 `_` 前缀共享文件（块级 ignores）。
+ * 判定客户端相对路径是否受保护。
+ * 测试文件、`__tests__/` 与 `.d.ts` 豁免；`plugins-builtin/core-ui` 的样式与组件都在范围内。
  */
 export function isProtectedPath(p: string): boolean {
   const normalized = p.replace(/\\/g, '/')
-  if (!normalized.endsWith('.ts')) return false
+  if (!/\.(ts|tsx|css)$/.test(normalized)) return false
+  if (normalized.endsWith('.d.ts')) return false
   const segments = normalized.split('/')
   if (segments.some((s) => s === '__tests__')) return false
   const base = segments[segments.length - 1]
   if (/\.test\.tsx?$/.test(base) || /\.spec\.tsx?$/.test(base)) return false
   const dir = segments.slice(0, -1).join('/')
-  const matched = (PROTECTED_DIRS as readonly string[]).find(
-    (d) => dir === d || dir.startsWith(`${d}/`)
+  return (PROTECTED_DIRS as readonly string[]).some(
+    (d) => dir === d || dir.startsWith(`${d}/`),
   )
-  if (!matched) return false
-  if (matched === HANDLERS_DIR && base.startsWith('_')) return false
-  return true
 }
 
-/**
- * 解析单文件的 unified diff 文本。
- * 仅支持单文件 diff（本脚本通过 git 逐文件获取，天然满足）；
- * hunk 之前的元数据行（diff/index/---/+++ 等）不参与增删统计。
- */
 export function parseUnifiedDiff(diffText: string): ParsedDiff {
   const added: string[] = []
   const removed: string[] = []
@@ -119,13 +103,9 @@ export function parseUnifiedDiff(diffText: string): ParsedDiff {
   for (const rawLine of diffText.split('\n')) {
     const line = rawLine.replace(/\r$/, '')
     if (!inHunk) {
-      if (line.startsWith('@@')) {
-        inHunk = true
-      } else if (line.startsWith('new file mode')) {
-        isNewFile = true
-      } else if (line.startsWith('deleted file mode')) {
-        isDeleted = true
-      }
+      if (line.startsWith('@@')) inHunk = true
+      else if (line.startsWith('new file mode')) isNewFile = true
+      else if (line.startsWith('deleted file mode')) isDeleted = true
       continue
     }
     if (line.startsWith('@@')) continue
@@ -136,10 +116,6 @@ export function parseUnifiedDiff(diffText: string): ParsedDiff {
   return { added, removed, isNewFile, isDeleted }
 }
 
-/**
- * 从一行（diff 内容行，容忍残留 +/- 标记、BOM 前缀与 CRLF）中提取 @core-change 授权原因。
- * 非授权注释行返回 null；授权注释缺原因时返回空字符串。
- */
 export function extractAuthReason(rawLine: string): string | null {
   const line = rawLine
     .replace(/^[+-]/, '')
@@ -150,13 +126,11 @@ export function extractAuthReason(rawLine: string): string | null {
   return match[1].trim()
 }
 
-/** 对单文件 diff 做闸门所需的信号分析 */
 export function analyzeProtectedDiff(diffText: string): DiffAnalysis {
   const parsed = parseUnifiedDiff(diffText)
   let substantive = false
   const addedAuthReasons: string[] = []
   let removedAuthCount = 0
-
   const isBlank = (content: string): boolean => content.replace(/^\uFEFF/, '').trim() === ''
 
   for (const line of parsed.added) {
@@ -179,11 +153,10 @@ export function analyzeProtectedDiff(diffText: string): DiffAnalysis {
     addedAuthReasons,
     removedAuthCount,
     isNewFile: parsed.isNewFile,
-    isDeleted: parsed.isDeleted
+    isDeleted: parsed.isDeleted,
   }
 }
 
-/** 闸门判定：删除文件跳过；实质改动必须同批新增有效授权注释；授权原因本身不得为空/批量占位 */
 export function evaluateGate(entries: GateEntry[]): GateViolation[] {
   const violations: GateViolation[] = []
   for (const entry of entries) {
@@ -193,9 +166,8 @@ export function evaluateGate(entries: GateEntry[]): GateViolation[] {
       violations.push({ path: entry.path, type: 'missing-auth' })
     }
     for (const reason of addedAuthReasons) {
-      if (reason === '') {
-        violations.push({ path: entry.path, type: 'empty-reason' })
-      } else if (reason === BATCH_INIT_REASON) {
+      if (reason === '') violations.push({ path: entry.path, type: 'empty-reason' })
+      else if (reason === BATCH_INIT_REASON) {
         violations.push({ path: entry.path, type: 'batch-text', reason })
       }
     }
@@ -203,16 +175,31 @@ export function evaluateGate(entries: GateEntry[]): GateViolation[] {
   return violations
 }
 
-// ── CLI 部分 ──
-// 每个 git 调用点的参数数组均为字面量；动态值仅限 `--` 之后的路径位置参数。
-
-interface GitRunResult {
+interface GitResult {
   status: number | null
   stdout: string
   stderr: string
 }
 
-function requireGitOk(result: GitRunResult, label: string): string {
+interface ChangeTarget {
+  /** workspace 相对路径（git 口径） */
+  path: string
+  /** 客户端相对路径（用于 isProtectedPath） */
+  clientPath: string
+  status: string
+  isUntracked: boolean
+}
+
+function runGit(literalArgs: readonly string[]): GitResult {
+  const result = spawnSync('git', [...literalArgs], {
+    cwd: ROOT,
+    encoding: 'utf-8',
+    maxBuffer: 16 * 1024 * 1024,
+  })
+  return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
+}
+
+function gitOk(result: GitResult, label: string): string {
   if (result.status !== 0) {
     console.error(`[CORE-GATE] ✗ git ${label} 失败：${result.stderr.trim()}`)
     process.exit(1)
@@ -220,107 +207,107 @@ function requireGitOk(result: GitRunResult, label: string): string {
   return result.stdout
 }
 
-function runGitLiteral(cwd: string, literalArgs: readonly string[]): GitRunResult {
-  const result = spawnSync('git', [...literalArgs], {
-    cwd,
-    encoding: 'utf-8',
-    maxBuffer: 16 * 1024 * 1024
-  })
-  return {
-    status: result.status,
-    stdout: result.stdout ?? '',
-    stderr: result.stderr ?? ''
+function resolveClientPath(input: string): { path: string; clientPath: string } | null {
+  const normalized = input.replace(/\\/g, '/')
+  const asWorkspace = clientRelativePath(normalized)
+  if (asWorkspace !== null) return { path: normalized, clientPath: asWorkspace }
+  if (isProtectedPath(normalized)) {
+    const workspace = CLIENT_ROOT === ROOT ? normalized : `${CLIENT_ROOT.slice(ROOT.length + 1)}/${normalized}`
+    return { path: workspace.replace(/\\/g, '/'), clientPath: normalized }
   }
+  return null
 }
 
-function gitNameStatus(cwd: string, staged: boolean): ChangeTarget[] {
+function gitNameStatus(staged: boolean, base: string | null): ChangeTarget[] {
+  const range = base ? `${base}...HEAD` : null
   const output = staged
-    ? requireGitOk(
-        runGitLiteral(cwd, ['diff', '--cached', '--name-status', '--diff-filter=ACMR']),
-        'diff --cached --name-status'
-      )
-    : requireGitOk(
-        runGitLiteral(cwd, ['diff', 'HEAD', '--name-status', '--diff-filter=ACMR']),
-        'diff HEAD --name-status'
-      )
+    ? gitOk(runGit(['diff', '--cached', '--name-status', '--diff-filter=ACMR']), 'diff --cached --name-status')
+    : range
+      ? gitOk(runGit(['diff', range, '--name-status', '--diff-filter=ACMR']), `diff ${range} --name-status`)
+      : gitOk(runGit(['diff', 'HEAD', '--name-status', '--diff-filter=ACMR']), 'diff HEAD --name-status')
   return output
     .split('\n')
     .filter(Boolean)
     .map((line) => {
       const fields = line.split('\t')
-      // 重命名条目形如 "R100\t旧路径\t新路径"，取新路径参与判定
-      const path = fields[fields.length - 1] ?? ''
+      const workspacePath = fields[fields.length - 1] ?? ''
       const status = fields[0]?.charAt(0) ?? 'M'
-      return { path, status, isUntracked: false }
+      const clientPath = clientRelativePath(workspacePath)
+      return { path: workspacePath, status, isUntracked: false, clientPath: clientPath ?? '' }
     })
-    .filter((t) => t.path !== '')
+    .filter((t) => t.path !== '' && t.clientPath !== '')
+    .filter((t) => isProtectedPath(t.clientPath))
 }
 
-function gitListUntracked(cwd: string): string[] {
-  const output = requireGitOk(
-    runGitLiteral(cwd, ['ls-files', '--others', '--exclude-standard']),
-    'ls-files --others'
-  )
-  return output.split('\n').filter(Boolean)
-}
-
-function gitIsTracked(cwd: string, path: string): boolean {
-  const output = requireGitOk(runGitLiteral(cwd, ['ls-files', '--', path]), 'ls-files')
-  return output.trim() !== ''
-}
-
-function gitFileDiff(cwd: string, staged: boolean, path: string): string {
-  return staged
-    ? requireGitOk(runGitLiteral(cwd, ['diff', '--cached', '--', path]), `diff --cached -- ${path}`)
-    : requireGitOk(runGitLiteral(cwd, ['diff', 'HEAD', '--', path]), `diff HEAD -- ${path}`)
-}
-
-interface ChangeTarget {
-  path: string
-  status: string
-  isUntracked: boolean
-}
-
-function collectTargets(cwd: string, staged: boolean, positional: string[]): ChangeTarget[] {
+function collectTargets(staged: boolean, positional: string[], base: string | null): ChangeTarget[] {
   if (positional.length > 0) {
     return positional
-      .filter(isProtectedPath)
-      .map((path) => ({ path, status: 'M', isUntracked: false }))
+      .map(resolveClientPath)
+      .filter((target): target is { path: string; clientPath: string } => target !== null)
+      .filter((target) => isProtectedPath(target.clientPath))
+      .map((target) => ({ ...target, status: 'M', isUntracked: false }))
   }
-  const targets = gitNameStatus(cwd, staged)
-  if (!staged) {
-    // git diff HEAD 不展示未跟踪文件，工作区模式需补齐（新受保护文件同样受闸门约束）
-    for (const line of gitListUntracked(cwd)) {
-      targets.push({ path: line, status: 'A', isUntracked: true })
+  const targets = gitNameStatus(staged, base)
+  if (!staged && !base) {
+    const untracked = gitOk(runGit(['ls-files', '--others', '--exclude-standard']), 'ls-files --others')
+      .split('\n')
+      .filter(Boolean)
+    for (const workspacePath of untracked) {
+      const clientPath = clientRelativePath(workspacePath)
+      if (clientPath && isProtectedPath(clientPath)) {
+        targets.push({ path: workspacePath, clientPath, status: 'A', isUntracked: true })
+      }
     }
   }
   return targets
 }
 
-function readUntrackedAsDiff(cwd: string, path: string): string {
-  const content = readFileSync(resolve(cwd, path), 'utf-8')
+function readUntrackedAsDiff(workspacePath: string): string {
+  const content = readFileSync(resolve(ROOT, workspacePath), 'utf-8')
   return content
     .split('\n')
-    .map((l) => `+${l.replace(/\r$/, '')}`)
+    .map((line) => `+${line.replace(/\r$/, '')}`)
     .join('\n')
 }
 
-function getDiffText(cwd: string, target: ChangeTarget, staged: boolean): string {
-  if (target.isUntracked) {
-    return readUntrackedAsDiff(cwd, target.path)
-  }
-  const diff = gitFileDiff(cwd, staged, target.path)
-  if (diff.trim() === '' && !staged && !gitIsTracked(cwd, target.path)) {
-    // 显式传入的未跟踪文件：git diff HEAD 不可见，按全新增处理
-    return readUntrackedAsDiff(cwd, target.path)
-  }
+/** 架构开发者身份（默认本人，可用 MSM_CORE_OWNER_EMAIL 覆盖，逗号分隔） */
+const DEFAULT_OWNER_EMAILS = ['julys08@163.com', 'Utaoki-henji@users.noreply.github.com']
+
+function ownerEmails(): string[] {
+  const fromEnv = process.env.MSM_CORE_OWNER_EMAIL?.trim()
+  const raw = fromEnv ? fromEnv.split(',') : DEFAULT_OWNER_EMAILS
+  return raw.map((email) => email.trim().toLowerCase()).filter(Boolean)
+}
+
+/** 分支内所有触及该路径的提交是否都由架构开发者本人提交 */
+function ownerAuthored(workspacePath: string, base: string, owners: readonly string[]): boolean {
+  const out = gitOk(
+    runGit(['log', '--format=%ae', `${base}..HEAD`, '--', workspacePath]),
+    `log ${base}..HEAD -- ${workspacePath}`,
+  )
+  const emails = out
+    .split('\n')
+    .map((line) => line.trim().toLowerCase())
+    .filter(Boolean)
+  return emails.length > 0 && emails.every((email) => owners.includes(email))
+}
+
+function getDiffText(target: ChangeTarget, staged: boolean, base: string | null): string {
+  if (target.isUntracked) return readUntrackedAsDiff(target.path)
+  const range = base ? `${base}...HEAD` : null
+  const diff = staged
+    ? gitOk(runGit(['diff', '--cached', '--', target.path]), `diff --cached -- ${target.path}`)
+    : range
+      ? gitOk(runGit(['diff', range, '--', target.path]), `diff ${range} -- ${target.path}`)
+      : gitOk(runGit(['diff', 'HEAD', '--', target.path]), `diff HEAD -- ${target.path}`)
+  if (diff.trim() === '' && !staged && !base) return readUntrackedAsDiff(target.path)
   return diff
 }
 
 function describeViolation(v: GateViolation): string {
   switch (v.type) {
     case 'missing-auth':
-      return '实质改动缺少本次授权：需在同批 diff 中新增一行 "// @core-change: <本次真实原因>"'
+      return '实质改动缺少本次授权：需在同批 diff 中新增一行 "@core-change: <本次真实原因>"'
     case 'empty-reason':
       return '@core-change 注释缺少变更原因'
     case 'batch-text':
@@ -331,32 +318,46 @@ function describeViolation(v: GateViolation): string {
 function main(): void {
   const args = process.argv.slice(2)
   const staged = args.includes('--staged')
-  const positional = args.filter((a) => !a.startsWith('--'))
-  const cwd = process.cwd()
-  const modeLabel = staged ? '暂存区 diff' : '工作区 diff'
+  const baseIndex = args.indexOf('--base')
+  const base = baseIndex >= 0 ? (args[baseIndex + 1] ?? null) : null
+  const positional = args.filter((a, i) => !a.startsWith('--') && i !== baseIndex + 1)
+  const modeLabel = staged ? '暂存区 diff' : base ? `分支 diff (${base}...HEAD)` : '工作区 diff'
 
   console.log(`[CORE-GATE] ▶ 核心路径授权闸门（${modeLabel}判定）`)
-
-  const targets = collectTargets(cwd, staged, positional).filter((t) => isProtectedPath(t.path))
+  const targets = collectTargets(staged, positional, base)
   if (targets.length === 0) {
     console.log('[CORE-GATE] ⊘ 本次变更不涉及核心路径受保护文件，跳过')
     process.exit(0)
   }
 
-  const entries: GateEntry[] = targets.map((t) => ({
-    path: t.path,
-    status: t.status,
-    analysis: analyzeProtectedDiff(getDiffText(cwd, t, staged))
+  // 分支模式：架构开发者本人的提交视为已授权；他人的宿主改动仍要求 @core-change 或提 issue。
+  let effective = targets
+  if (base) {
+    const owners = ownerEmails()
+    const ownerOnly = targets.filter((target) => ownerAuthored(target.path, base, owners))
+    effective = targets.filter((target) => !ownerOnly.includes(target))
+    if (ownerOnly.length > 0) {
+      console.log(
+        `[CORE-GATE] ✓ ${ownerOnly.length} 个受保护文件的提交来自架构开发者（${owners.join(' / ')}），视为已授权`,
+      )
+    }
+  }
+  if (effective.length === 0) {
+    console.log('[CORE-GATE] ✓ 核心路径改动均由架构开发者提交，通过')
+    process.exit(0)
+  }
+
+  const entries: GateEntry[] = effective.map((target) => ({
+    path: target.clientPath,
+    status: target.status,
+    analysis: analyzeProtectedDiff(getDiffText(target, staged, base)),
   }))
   const violations = evaluateGate(entries)
-
   if (violations.length > 0) {
-    for (const v of violations) {
-      console.log(`[CORE-GATE] ✗ ${v.path} — ${describeViolation(v)}`)
-    }
+    for (const v of violations) console.log(`[CORE-GATE] ✗ ${v.path} — ${describeViolation(v)}`)
     console.log(`[CORE-GATE] ✗ 闸门未通过：${violations.length} 处违规（${modeLabel}）`)
     console.log(
-      '[CORE-GATE] 修复方式：为存在实质改动的受保护文件，在本次变更中新增/替换一条顶部注释 "// @core-change: <本次真实中文原因>"（随同一批改动提交，旧原因不复用）'
+      '[CORE-GATE] 宿主架构只允许架构开发者本人改动；确需改动请先在 issue 中获授权，并在同批 diff 顶部加 "@core-change: <真实原因>"。',
     )
     process.exit(1)
   }
@@ -364,7 +365,6 @@ function main(): void {
   process.exit(0)
 }
 
-// 仅在以脚本方式直接运行（tsx scripts/core-path-gate.ts）时启动 CLI；被测试导入时不执行
 if (process.argv[1] && process.argv[1].replace(/\\/g, '/').endsWith('core-path-gate.ts')) {
   main()
 }

@@ -4,159 +4,151 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Status](https://img.shields.io/badge/status-active-brightgreen)](#)
 
-喵星图（NiKiGallery / MeowStarMap）的 **PR 前硬性门禁集**：打包与发布产物校验、热链合规、文档版本与链接、CHANGELOG 收口、i18n 白名单、核心路径授权、NikkiSync 装载面与环境诊断。
+喵星图（MeowStarMap）的 **PR 前红绿灯门禁**，分为两条独立轨道：
 
-> **本项目是可选的。** 只在向主仓库提交 PR 前运行；日常开发以产品仓库内的 `lint` / `typecheck` / `test` 为准，无需检出或安装本项目。
+- **框架 / 宿主门禁**：monorepo 各项目校验、宿主架构授权、文档链接。
+- **插件门禁**：manifest、源码约束、构建、activate、打包与真实安装。
+
+> 本项目是可选的。只在向主仓库提交 PR 前运行；日常开发以产品仓库内的 `lint` / `typecheck` / `test` 为准。
 
 ---
 
-## 特性
-
-- **单一入口**：`npm run gate:all` 串联全部阻断性门禁，行为与 CI 约定一致。
-- **跨仓运行**：门禁自身不复制产品代码，直接读取目标仓库文件；目标仓库可显式指定。
-- **只读优先**：除 `verify` 构建类检查外，不修改目标仓库；会生成产物的门禁按设计显式失败。
-- **可单项执行**：任何门禁都能单独运行，便于定位问题（`node src/cli.mjs <gate> --repo <path>`）。
-- **归档分离**：历史计划、审查、发布说明、排障资料集中在 `docs/`，产品仓库只保留开发文档。
-
 ## 环境要求
 
-| 依赖 | 版本 |
+| 依赖 | 版本 / 说明 |
 | --- | --- |
 | Node.js | ≥ 20 |
-| 产品仓库 | 与本仓库**同级检出**（默认查找 `../MeowStarMap`），或通过参数/环境变量指定 |
+| 产品仓库 | 与本仓库同级检出（默认 `../MeowStarMap`），或 `--repo` / 环境变量指定 workspace 根 |
+| 客户端依赖 | `meow-star-map/node_modules` 已安装（插件门禁会复用宿主 schema / installFromZip / esbuild） |
+| 后台依赖 | `meow-star-map-admin/server|web/node_modules`（框架全量校验用） |
+| Rust | 安装器有改动时需 `cargo` 在 PATH（或在 `%USERPROFILE%\.cargo\bin`） |
+| MySQL | 可选；探测不到 127.0.0.1:3306 时后台测试自动跳过，可 `GATES_FORCE_DB_TESTS=1` 强制 |
+
+目标仓库支持两种形态：
+
+1. **当前 monorepo**：根下有 `meow-star-map/`（客户端）与 `meow-star-map-admin/`；
+2. **旧单仓**：根下直接是 `package.json` + `src/main`（历史兼容）。
+
+workspace 根用于 docs / README / AGENTS；门禁内部自动派生客户端、后台、安装器根目录。
 
 ## 快速开始
 
-### 1. 克隆并安装
-
 ```bash
-git clone https://github.com/Utaoki-henji/MeowStarMap-Gates.git ../MeowStarMap-Gates
 cd ../MeowStarMap-Gates
 npm install
+
+# 框架 / 宿主改动（含全项目 typecheck/lint/test + 核心路径授权 + 文档链接）
+npm run gate:framework
+
+# 插件改动（默认校验 meow-star-map/examples/hello-plugin）
+npm run gate:plugin
+
+# PR 前完整门禁
+npm run gate:all
 ```
 
-### 2. 与产品仓库放在同一父目录
-
-```text
-workspace/
-├─ MeowStarMap/          # 产品仓库（目标）
-└─ MeowStarMap-Gates/    # 本仓库
-```
-
-### 3. 运行门禁
-
-在产品仓库根目录执行：
-
-```bash
-npm run gate:all            # 完整门禁（推荐；PR 前跑这个）
-npm run gate -- --help      # 列出全部单项门禁
-npm run gate -- docs:links  # 单项
-```
-
-也可以直接调用本仓 CLI：
+也可以直接调用 CLI：
 
 ```bash
 node ../MeowStarMap-Gates/src/cli.mjs all --repo ../MeowStarMap
-node ../MeowStarMap-Gates/src/cli.mjs docs:links --repo ../MeowStarMap
+node ../MeowStarMap-Gates/src/cli.mjs plugin --repo ../MeowStarMap -- --plugin <插件目录>
 ```
-
-## 命令速查
-
-| 命令（本仓库） | 作用 |
-| --- | --- |
-| `npm run gate -- <gate>` | 运行单项门禁 |
-| `npm run gate:all` | 运行阻断性门禁全集 |
-| `npm test` | 门禁自身的单测（Vitest） |
-| `npm run typecheck` | 门禁自身的类型检查 |
 
 ## 门禁清单
 
 | 门禁 | 内容 |
 | --- | --- |
-| `verify` / `verify:staged` | typecheck + eslint（只读）+ prettier `--check` + 相关单测 + 核心路径闸门 |
-| `core-gate` | 受保护路径（preload/api、ipc/handlers、services、shared/errors）实质改动必须带 `@core-change` 授权注释 |
-| `docs:links` | 被跟踪 Markdown 的死引用；已迁出门禁的文件按 moved 提醒，不判死引用 |
-| `docs:versions` | README / ARCHITECTURE 中 Electron 版本、测试文件数等计数与真实工作树一致 |
-| `docs:changelog` | `CHANGELOG.md` 已收口（版本节存在、`[Unreleased]` 清空） |
-| `i18n:keys` / `i18n:guard` | locale key 对齐；i18n 硬编码白名单只减不增 |
-| `preview:drift` | `preview.html` 与渲染层源码漂移 |
-| `doctor` | 环境体检（Node / 原生模块 / DLL / 数据库） |
-| `dist:check` / `dist:asar` / `pre-dist` | 打包前产物检查、asar 内容校验，以及 `dist:check + docs:versions + docs:changelog` 组合 |
-| `release:verify` | 发布产物（payload / footer / 双 feed / NSIS / build-identity） |
-| `nikkisync:verify` | `@nikkisync` 依赖自包含、链接、dist 产物、schema 可读 |
-| `ci:linux` | 按 CI（ubuntu-latest）宿主语义跑产品测试面（配置在 `config/`） |
-| `posix-host` | 按 POSIX 宿主语义（不带 CI 装置）跑产品测试面 |
-| `all` | `i18n:keys → i18n:guard → docs:links → docs:versions → docs:changelog → core-gate → verify` |
+| `verify` | 按本次改动范围校验：客户端 / 后台 API / 管理前端 / 安装器 + 核心路径闸门 |
+| `verify:staged` | 只按暂存区改动决定校验范围（pre-commit） |
+| `verify:full` | 全项目校验（PR 前；核心路径按 `upstream/main...HEAD` 分支 diff） |
+| `core-gate` | 宿主架构核心路径授权（工作区 diff） |
+| `core-gate:staged` | 暂存区核心路径授权（pre-commit） |
+| `docs:links` | 被跟踪 Markdown 的相对链接与锚点 |
+| `plugin` | 插件门禁：manifest / 源码 / 构建 / activate / 打包 / 真实安装 |
+| `all` | `docs:links → verify:full → plugin` |
 
-> 需要构建产物的门禁（`dist:*`、`release:verify`、`preview:drift`）须先在产品仓库执行
-> `npm run build` / `npm run build:preview` / 打包；否则会**按设计失败**，不是门禁缺陷。
+### 框架 / 宿主门禁
+
+- **校验矩阵**：客户端 `typecheck + lint + test`；后台 API `typecheck + lint + test`；管理前端 `typecheck + lint + test`；安装器 `cargo fmt --check + cargo test`。
+- **核心路径（受保护）**：`src/main`、`src/preload`、`src/renderer`、`src/shared/contracts|plugin-kernel|plugin-sdk|theme`、`plugins-builtin/core-ui`（`.ts/.tsx/.css`，测试与 `.d.ts` 豁免）。
+- **授权规则**：
+  - 本地 diff / pre-commit：受保护文件有实质改动时，同批 diff 需新增 `// @core-change: <本次真实原因>`（CSS 用 `/* @core-change: ... */`）。
+  - 分支 diff（PR）：如果触及受保护文件的提交全部来自架构开发者邮箱，自动视为已授权；他人的宿主改动仍要求 `@core-change` 或先提 issue。
+  - 默认架构开发者邮箱可在 `core-path-gate.ts` 的 `DEFAULT_OWNER_EMAILS` 调整，或用 `MSM_CORE_OWNER_EMAIL=a@x,b@y` 覆盖。
+- **文档链接**：扫描被跟踪 Markdown；`legacy/`、`docs/plans/` 与本机留存区跳过；monorepo 内 `src/...` 会按各项目根自动解析。
+
+### 插件门禁
+
+默认目标：`meow-star-map/examples/hello-plugin`；用 `-- --plugin <dir>` 校验其他插件工程。
+
+依次执行：
+
+1. **manifest**：宿主 zod schema、引擎范围（`satisfiesEngine`）、`kind=extension`、`type=renderer`。
+2. **源码约束**：禁止 import 宿主源码（`@shared/`）、Electron、`react-dom`；禁止占用 `core:` 前缀。
+3. **构建**：存在 `npm run build` 时执行；校验 `manifest.entry` 产物存在。
+4. **激活冒烟**：用桩 `MSM_HOST` 求值 IIFE，调用 `activate(ctx)`，检查贡献 id 与 `slots`（`page` / `sidebar.entry` / `gallery.view`）一致；产物不得打入 React/ReactDOM。
+5. **打包**：优先执行插件自己的 `npm run pack`；没有则用 `fflate` 按 `manifest.json + dist/` 组包。
+6. **真实安装**：调用产品仓 `installFromZip`，校验包大小、路径安全、manifest、入口与注册表写入。
 
 ## 目标仓库解析
 
-按以下优先级确定目标仓库：
+优先级：
 
-1. 命令行参数 `--repo <path>`
+1. 命令行 `--repo <path>`
 2. 环境变量 `MEOWSTARMAP_GATE_TARGET_REPO`
-3. 从当前目录向上查找（同时含 `package.json` 与 `src/main`）
+3. 从当前目录向上查找 `meow-star-map/package.json + meow-star-map/src/main`（或旧单仓 `package.json + src/main`）
 4. 同级目录 `../MeowStarMap`（兼容 `../meowstarmap`）
+
+传入客户端根 `.../meow-star-map` 会自动归一到 workspace 根。找不到时直接报错，不回退到门禁仓自身。
 
 ## 目录结构
 
 ```text
 .
 ├─ src/
-│  ├─ cli.mjs              # 门禁 CLI 入口
-│  ├─ repo-root.ts         # 跨仓目标解析
-│  └─ gates/               # 各门禁实现（docs/verify/dist/release/i18n/...）
-├─ config/                 # 宿主语义复现配置（ci:linux / posix-host）
-├─ docs/                   # 归档区：plans / sync-integration / reference / release / tutorial / reports / archive
-├─ tests/                  # 门禁自身单测与台账
+│  ├─ cli.mjs                 # 门禁 CLI
+│  ├─ repo-root.ts            # monorepo / 旧单仓目标解析
+│  └─ gates/
+│     ├─ verify-changes.ts    # 框架校验矩阵
+│     ├─ core-path-gate.ts    # 宿主架构授权
+│     ├─ check-md-links.ts    # 文档链接
+│     ├─ plugin-gate.ts       # 插件全链路
+│     └─ find-related-tests.ts
+├─ tests/                     # 门禁单测
+├─ docs/                      # 归档资料（历史计划 / 报告 / 发布说明）
 ├─ package.json
 └─ tsconfig.json
 ```
 
-- `docs/`：非开发类资料归档（开发计划/审查、同步集成、安装器兼容与旧版迁移、发布说明、用户教程、取证与性能记录）。产品仓库 `docs/` 只保留开发文档；缺陷与技术债走 GitHub Issue。
-- `config/`：宿主语义复现配置，对应 `ci:linux` / `posix-host` 门禁。
+旧的 i18n / preview / NikkiSync / NSIS / dist/asar / 环境体检等门禁已随架构迁移退役，代码保留在 git 历史中，不再参与当前红灯。
 
 ## 开发
 
-本项目不提供 `vitest.config.ts` / setup 文件，测试参数显式写在命令里：
-
 ```bash
-npm test        # 等价 npx vitest run --testTimeout=60000 --hookTimeout=60000
+npm test        # vitest（门禁自身单测）
 npm run typecheck
 ```
 
 新增门禁的约定：
 
-1. 在 `src/gates/` 实现纯函数/类，避免读本仓副本，一律经 `src/repo-root.ts` 解析目标仓库；
-2. 在 `src/cli.mjs` 注册命令名与参数；
-3. 补 `tests/` 单测；涉及阻断的加入 `all` 组合；
-4. 更新本 README 的门禁清单。
-
-## 设计说明
-
-- 门禁实现从产品仓库原样迁移，仅把「仓库根」从 `import.meta.url` 改为跨仓解析器；门禁读目标仓库的文件，不读自己的副本。
-- 少量文件在产品仓库仍保留（`link-nikkisync.ts`、`stage-nikkisync-pc-assets.ts`、`serve-dev-update-feed.ts`、`unpacked-manifest.mjs` 等建设链/开发工具），本仓为运行需要内置了副本，**两边改动需同步**。
-- 文档迁移说明见产品仓库根 `AGENTS.md` 的「门禁仓库（可选，只在提 PR 前用）」。
+1. 在 `src/gates/` 实现，仓库根统一经 `src/repo-root.ts` 解析；
+2. 在 `src/cli.mjs` 注册命令名；
+3. 补 `tests/` 单测；阻断项加入 `all`；
+4. 更新本 README 的门禁清单与 AGENTS.md。
 
 ## 常见问题
 
-**Q：`docs:links` 报了很多 `legacy/` 下的死引用？**
-A：归档到 `legacy/` 的旧版资料不参与门禁跟踪；若仍被扫描，检查 `.gitignore` / 台账配置，或按 moved 提醒处理。
+**Q：`verify` 什么都没跑？**
+A：`verify` 按工作区改动决定范围；提交后请用 `verify:full` / `gate:framework` 跑全项目。
 
-**Q：`dist:*` / `release:verify` 一上来就失败？**
-A：这些门禁依赖构建产物，先在产品仓库完成 `build` 或打包。
+**Q：后台测试被跳过？**
+A：未探测到本地 MySQL。设置 `DATABASE_URL` / `TEST_DATABASE_URL`，或 `GATES_FORCE_DB_TESTS=1` 强制运行。
 
-**Q：能放进 CI 吗？**
-A：可以，但它定位是 PR 前本地/流水线阻断门禁；日常 CI 仍以产品仓库自身的 lint/typecheck/test 为主。
+**Q：插件门禁能校验外部插件吗？**
+A：可以，但仍需产品仓作为宿主：`node src/cli.mjs plugin --repo <workspace> -- --plugin <插件目录>`。
 
-## 贡献
-
-1. Fork 并新建分支（`feat/<gate>` 或 `fix/<gate>`）；
-2. 按「开发」一节的约定实现并补测试；
-3. 提交前跑 `npm run typecheck && npm test`，并在目标仓库验证新门禁行为；
-4. 提交 PR，说明门禁的触发条件、误报边界与对现有 `all` 组合的影响。
+**Q：核心路径为什么没要求 `@core-change`？**
+A：分支模式命中架构开发者邮箱会自动放行；若你是其他贡献者，请先在 issue 获得授权，再按提示添加授权注释。
 
 ## 许可
 

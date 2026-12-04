@@ -1,79 +1,76 @@
-# AGENTS.md — MeowStarMap-Gates 门禁项目
+# AGENTS.md — MeowStarMap-Gates
 
-本文件写给 Agent。**先读这一句：本项目只在「向主仓库提交 PR 前」使用，日常改产品代码时不需要读、不需要检出、不需要安装。**
+本项目只在「向主仓库提交 PR 前」使用。日常改产品代码不需要检出或安装本项目。
 
 ## 什么时候用
 
 | 场景 | 动作 |
 | --- | --- |
-| 日常改 MeowStarMap 代码 | **不要**碰本项目。在产品仓库跑 `npm run lint` / `npm run typecheck` / `npm run typecheck:e2e` / `npm test`。 |
-| 准备向主仓库提 PR | 在本机检出本项目 → `npm install` → 到产品仓库根跑 `npm run gate:all`，全绿再提 PR。 |
-| 门禁自身要改 | 在本项目改 `src/gates/*` 或 `tests/*`，跑下面的门禁自测命令。 |
+| 改框架 / 宿主 / 后台 / 安装器 | 在产品仓跑常规 lint/typecheck/test；PR 前再跑 `npm run gate:framework`。 |
+| 改插件或插件示例 | PR 前跑 `npm run gate:plugin`（默认校验 `meow-star-map/examples/hello-plugin`）。 |
+| 完整 PR | `npm run gate:all`。 |
+| 改门禁自身 | 在本仓改 `src/gates/*` / `src/cli.mjs` / `tests/*`，跑 `npm test` + `npm run typecheck`。 |
 
-**禁止**：把门禁实现复制回产品仓库、为让门禁变绿而放宽断言、跳过或删除门禁用例。门禁不通过就改产品代码（或按流程修订门禁，并在 PR 里说明理由）。
+**禁止**：为了让门禁变绿而放宽断言、删除用例或跳过门禁。门禁不通过就改产品 / 插件代码；确需修订规则，用 PR 说明理由。
 
-## 指令（显式写死，不依赖任何配置文件）
-
-本项目**没有** `vitest.config.ts`，也没有 setup 文件——命令与参数都显式写在这里和 `package.json` 里，Agent 照抄即可：
+## 指令
 
 ```bash
-# 门禁自测（在本项目根）
-npx vitest run --testTimeout=60000 --hookTimeout=60000
-#   等价：npm test
+# 本仓自测
+npm test
+npm run typecheck
 
-# 类型检查
-npx tsc --noEmit -p tsconfig.json
-#   等价：npm run typecheck
-
-# 跑某项门禁（在产品仓库根，自动找同级 ../MeowStarMap-Gates）
-npm run gate -- docs:links
+# 在产品仓根运行（CLI 自动找同级 ../MeowStarMap-Gates）
+npm run gate:framework
+npm run gate:plugin
 npm run gate:all
+
+# 单项
+npm run gate -- docs:links
+npm run gate -- core-gate -- --base upstream/main
+npm run gate -- plugin -- --plugin <插件目录>
 ```
 
-**目标仓库怎么找**（`src/repo-root.ts`，四条候选按序）：
+**目标仓库解析**（`src/repo-root.ts`）：
 
-1. 命令行 `--repo <path>`
-2. 环境变量 `MEOWSTARMAP_GATE_TARGET_REPO`
-3. 从 `cwd` 向上找「同时含 `package.json` 与 `src/main`」的目录
-4. 本项目**同级**目录 `../MeowStarMap`（兼容 `meowstarmap`）
+1. `--repo <path>` / `MEOWSTARMAP_GATE_TARGET_REPO`
+2. 从 cwd 向上找 monorepo（`meow-star-map/package.json + meow-star-map/src/main`）或旧单仓（`package.json + src/main`）
+3. 同级 `../MeowStarMap`
 
-四条都落空才报错，不回退到本项目自身（否则会把「没找到仓库」判成全部合规）。所以 `npx vitest run` 在本项目根直接跑即可，不需要额外配置。
+传入客户端根会自动归一到 workspace 根；找不到直接报错，不回退到门禁仓自身。
 
-## 目录
+## 两条轨道
 
-```text
-src/cli.mjs              门禁入口（子进程转发到 src/gates/*）
-src/repo-root.ts         目标仓库解析（--repo / MEOWSTARMAP_GATE_TARGET_REPO / 向上查找 / 同级检出）
-src/gates/*.ts           门禁实现（自产品仓库迁入，仅改仓库根解析）
-tests/*.test.ts          门禁单测（自产品仓库迁入，路径基改为目标仓库）
-```
+### 框架 / 宿主（`gate:framework`）
 
-## docs/（归档区）
+- `docs:links`：被跟踪 Markdown 的链接检查；`legacy/`、`docs/plans/` 跳过。
+- `verify:full`：
+  - 客户端 `typecheck + lint + test`
+  - 后台 API `typecheck + lint + test`（无 MySQL 时自动跳过测试，可 `GATES_FORCE_DB_TESTS=1`）
+  - 管理前端 `typecheck + lint + test`
+  - 安装器 `cargo fmt --check + cargo test`（有改动时）
+  - 核心路径授权闸门
+- **核心路径**：`src/main`、`src/preload`、`src/renderer`、`src/shared/contracts|plugin-kernel|plugin-sdk|theme`、`plugins-builtin/core-ui`（`.ts/.tsx/.css`；测试与 `.d.ts` 豁免）。
+- **授权**：本地 diff 需同批新增 `// @core-change: <真实原因>`；PR 分支 diff 若受保护文件的提交全部来自架构开发者邮箱，自动放行。默认邮箱在 `DEFAULT_OWNER_EMAILS`，可用 `MSM_CORE_OWNER_EMAIL` 覆盖。其他贡献者需先在 issue 获得授权。
 
-本仓 `docs/` 收的是产品仓不保留的非开发资料：`plans/`、`sync-integration/`、`reference/`、`release/`（含 CHANGELOG 全文归档）、`tutorial/`、`reports/`、`archive/`；宿主语义复现配置在 `config/`。`archive/` 里的技术债台账**已停用**——缺陷与技术债改走 GitHub Issue（`QianQianLuLu1/MeowStarMap`，标签 `bug` / `debt` / `known-issue`），本仓不再提供 `debt:check`。
+### 插件（`gate:plugin`）
 
-## 运行约定
+1. manifest 通过宿主 zod schema + 引擎范围，`kind=extension`、`type=renderer`
+2. 源码不得 import `@shared/` / Electron / `react-dom`，不得占用 `core:`
+3. 执行插件 `npm run build`，入口产物存在
+4. 桩 `MSM_HOST` 求值 IIFE，`activate(ctx)` 成功；贡献 id 与 `slots` 一致；产物不得打入 React
+5. 打包：优先插件 `npm run pack`，否则用 `fflate` 组包
+6. 调用宿主真实 `installFromZip` 校验大小 / 路径 / manifest / 入口 / 注册表
 
-- 门禁以子进程运行（`tsx src/gates/<file>`），退出码原样透传；`all` / `pre-dist` 是组合门禁，遇错即停。
-- 需要构建产物的门禁先让产品仓库产出：`dist:check`/`dist:asar` 需 `npm run build`（含 `dist/`），`preview:drift` 需 `npm run build:preview`，`release:verify` 需打好的 `release/`。
+## docs/
+
+归档区保留历史计划、报告、发布说明等。旧门禁（i18n / preview / NikkiSync / NSIS / dist/asar / doctor / host-profile）已随架构迁移退役，只在 git 历史中保留，不再参与红灯。
 
 ## 与产品仓库的分工
 
 | 责任 | 归属 |
 | --- | --- |
-| 能否编译、能否运行、单测是否通过 | 产品仓库（CI + 本地） |
-| 能否发布、能否提 PR | 本项目 |
+| 编译、运行、单测 | 产品仓库 |
+| PR 前的红绿灯与宿主授权 | 本项目 |
 
-产品仓库保留 `scripts/gate-bridge.mjs` 作转发器：npm 门禁脚本经它调用本项目；找不到本项目时，人工门禁报错、打包链路提示后跳过。
-
-## 迁移遗留
-
-以下文件在产品仓库仍有实现（建设链/开发工具在用），本项目为门禁运行内置了副本，两边改动要同步：
-
-- `link-nikkisync.ts`（`npm run link:nikkisync`）
-- `stage-nikkisync-pc-assets.ts`（`dist:win` 前置）
-- `serve-dev-update-feed.ts`（dev 假更新源，门禁测试当夹具用）
-- `unpacked-manifest.mjs`（`build-installer.mjs` 也用）
-- `verify-release-artifacts.mjs`（`build-installer.mjs` 直接调用，产品仓库保留原件）
-
-`tests/` 里的仓库级契约用例（计数、链接、i18n 白名单）断言的是**目标仓库当前状态**；产品仓库结构变化导致红灯时，先判断是产品真的漂移，还是迁移本身需要同步基线。
+产品仓库不再保留门禁脚本副本；门禁通过本仓 CLI 跨仓读取目标文件。

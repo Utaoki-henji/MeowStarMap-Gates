@@ -16,49 +16,21 @@ import { fileURLToPath } from 'node:url'
 
 const GATE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-/** 门禁名 -> { file, args, desc } */
 const GATES = {
-  verify: { file: 'verify-changes.ts', desc: '全量校验（typecheck + eslint + prettier + 相关单测 + 核心路径闸门）' },
-  'verify:staged': { file: 'verify-changes.ts', args: ['--staged'], desc: '只校验暂存区改动' },
-  'core-gate': { file: 'core-path-gate.ts', args: ['--staged'], desc: '核心路径 @core-change 授权闸门' },
-  'docs:links': { file: 'check-md-links.ts', desc: 'Markdown 相对链接与锚点' },
-  'docs:versions': { file: 'check-doc-versions.ts', desc: '文档版本号与 README/package.json 一致' },
-  'docs:changelog': { file: 'check-changelog-release.ts', desc: 'CHANGELOG 发布片段与版本一致' },
-  'i18n:keys': { file: 'check-i18n-keys.ts', desc: 'i18n key 集合与 zh-CN 基线一致' },
-  'i18n:guard': { file: 'i18n-guard.ts', desc: 'i18n 硬编码守门（白名单基线）' },
-  'preview:drift': { file: 'check-preview-drift.ts', desc: 'preview.html 与渲染层漂移' },
-  doctor: { file: 'doctor.ts', desc: '环境体检' },
-  'dist:check': { file: 'pre-dist-check.ts', desc: '打包前产物检查' },
-  'dist:asar': { file: 'pre-dist-check.ts', args: ['--verify-asar'], desc: 'dist 产物 asar 内容校验' },
-  'release:verify': { file: 'verify-release-artifacts.mjs', node: true, args: ['--require-nsis'], desc: '发布产物校验（NSIS）' },
-  'nikkisync:verify': { file: 'verify-nikkisync-link.ts', desc: 'NikkiSync 链接与外部依赖校验' },
-  'ci:linux': {
-    file: 'host-profile.ts',
-    args: ['--profile', 'ci-linux'],
-    desc: '按 CI（ubuntu-latest）宿主语义跑产品测试面（配置归门禁仓）',
-  },
-  'posix-host': {
-    file: 'host-profile.ts',
-    args: ['--profile', 'posix-host'],
-    desc: '按 POSIX 宿主语义（不带 ci 装置）跑产品测试面',
-  },
+  verify: { file: 'verify-changes.ts', desc: '按变更范围校验客户端/后台/前端/安装器 + 核心路径闸门' },
+  'verify:staged': { file: 'verify-changes.ts', args: ['--staged'], desc: '只按暂存区改动决定校验范围' },
+  'verify:full': { file: 'verify-changes.ts', args: ['--all'], desc: '全项目校验（PR 前；核心路径按 upstream/main...HEAD）' },
+  'core-gate': { file: 'core-path-gate.ts', desc: '宿主架构核心路径 @core-change 授权闸门（工作区 diff）' },
+  'core-gate:staged': { file: 'core-path-gate.ts', args: ['--staged'], desc: '暂存区核心路径授权闸门（pre-commit）' },
+  'docs:links': { file: 'check-md-links.ts', desc: '被跟踪 Markdown 的相对链接与锚点' },
+  plugin: { file: 'plugin-gate.ts', desc: '插件门禁：manifest/源码/构建/activate/打包/真实安装' },
 }
 
-/** `all`：PR 前完整门禁，顺序对齐历史 CI；遇到失败即停。 */
-const ALL = [
-  'i18n:keys',
-  'i18n:guard',
-  'docs:links',
-  'docs:versions',
-  'docs:changelog',
-  'core-gate',
-  'verify',
-]
+/** `all`：PR 前完整门禁；遇到失败即停。 */
+const ALL = ['docs:links', 'verify:full', 'plugin']
 
-/** 打包链路的组合门禁（原 `npm run pre-dist-check` 的三段） */
-const COMBOS = {
-  'pre-dist': ['dist:check', 'docs:versions', 'docs:changelog'],
-}
+/** 组合门禁（当前无） */
+const COMBOS = {}
 
 function usage() {
   const lines = [
@@ -72,7 +44,7 @@ function usage() {
   for (const [name, g] of Object.entries(GATES)) lines.push(`  ${name.padEnd(18)} ${g.desc}`)
   lines.push('  all                PR 前完整门禁（推荐）')
   lines.push('')
-  lines.push('目标仓库: --repo <path> 或环境变量 MEOWSTARMAP_GATE_TARGET_REPO，缺省从当前目录向上查找。')
+  lines.push('目标仓库: workspace 根（含 meow-star-map/ 的 monorepo，或旧单仓）；--repo <path> 或 MEOWSTARMAP_GATE_TARGET_REPO，缺省从当前目录向上查找。')
   return lines.join('\n')
 }
 
