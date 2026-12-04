@@ -1,7 +1,7 @@
 /**
  * POSIX 宿主（**不带装置**）复现配置 —— 归门禁仓所有，**不进 CI**。
  *
- * 跑法（产品仓根）：`node ../NikkiGallery-Gates/src/cli.mjs posix-host -- <路径过滤>`
+ * 跑法（产品仓根）：`node ../MeowStarMap-Gates/src/cli.mjs posix-host -- <路径过滤>`
  *
  * 与 ci-linux 同构：从产品仓 `vitest.config.ts` 派生，只叠 posix 宿主 setup。
  */

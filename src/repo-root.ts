@@ -61,7 +61,7 @@ export function resolveRepoRoot(fromUrl?: string): string {
 
   // 4. 同级检出：门禁仓库与产品仓库并排放时，单测可直接跑，不必配环境变量
   const gateRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-  for (const name of ['NikkiGallery', 'nikkigallery', 'MeowStarMap', 'meowstarmap']) {
+  for (const name of ['MeowStarMap', 'meowstarmap', 'NikkiGallery', 'nikkigallery']) {
     const sibling = path.join(path.dirname(gateRoot), name)
     if (looksLikeTargetRepo(sibling)) {
       cached = sibling
@@ -71,7 +71,7 @@ export function resolveRepoRoot(fromUrl?: string): string {
 
   const where = fromUrl ? `（调用点：${fromUrl}）` : ''
   throw new Error(
-    `无法定位目标仓库根目录${where}。请用 \`--repo <path>\` 或环境变量 NIKKI_GATE_TARGET_REPO 指定 NiKiGallery 检出目录。`,
+    `无法定位目标仓库根目录${where}。请用 \`--repo <path>\` 或环境变量 NIKKI_GATE_TARGET_REPO 指定产品仓库检出目录。`,
   )
 }
 

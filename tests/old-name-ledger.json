@@ -98,7 +98,7 @@
       "QQ Group: 123456789"
     ]
   },
-  "expectedTotal": 159,
+  "expectedTotal": 158,
   "allowed": {
     "ARCHITECTURE.en.md": {
       "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名），以及「门禁仓库」相关段落写出的门禁项目名 NikkiGallery-Gates",
@@ -326,12 +326,6 @@
       "reason": "「门禁脚本已迁出」横幅与转发器说明必须写出门禁项目名，避免 Agent 在本目录寻找已迁出的实现",
       "hits": {
         "NikkiGallery": 4
-      }
-    },
-    ".github/workflows/build.yml": {
-      "reason": "CI 注释说明门禁已移出本仓库，需点名门禁项目 NikkiGallery-Gates",
-      "hits": {
-        "NikkiGallery": 1
       }
     },
     "src/shared/nikkisync-version.test.ts": {

@@ -98,7 +98,7 @@ const EXTERNAL_PROTOCOLS = [
 ]
 
 /**
- * 已迁出到可选门禁项目（NikkiGallery-Gates）的脚本与配套单测 basename。
+ * 已迁出到可选门禁仓（MeowStarMap-Gates）的脚本与配套单测 basename。
  * 历史文档（CHANGELOG、ARCHITECTURE、计划）会长期保留这些路径，不应为了
  * 「文档链接全绿」去改写历史记录，因此这里把它们判为 moved（提醒级），而非 dead。
  * 迁移说明见仓库根 AGENTS.md「门禁仓库（可选，只在提 PR 前用）」。

@@ -23,15 +23,15 @@
 | 依赖 | 版本 |
 | --- | --- |
 | Node.js | ≥ 20 |
-| 产品仓库 | 与本仓库**同级检出**（默认查找 `../NikkiGallery`），或通过参数/环境变量指定 |
+| 产品仓库 | 与本仓库**同级检出**（默认查找 `../MeowStarMap`），或通过参数/环境变量指定 |
 
 ## 快速开始
 
 ### 1. 克隆并安装
 
 ```bash
-git clone https://github.com/Utaoki-henji/MeowStarMap-Gates.git ../NikkiGallery-Gates
-cd ../NikkiGallery-Gates
+git clone https://github.com/Utaoki-henji/MeowStarMap-Gates.git ../MeowStarMap-Gates
+cd ../MeowStarMap-Gates
 npm install
 ```
 
@@ -39,8 +39,8 @@ npm install
 
 ```text
 workspace/
-├─ NikkiGallery/          # 产品仓库（目标）
-└─ NikkiGallery-Gates/    # 本仓库
+├─ MeowStarMap/          # 产品仓库（目标）
+└─ MeowStarMap-Gates/    # 本仓库
 ```
 
 ### 3. 运行门禁
@@ -56,8 +56,8 @@ npm run gate -- docs:links  # 单项
 也可以直接调用本仓 CLI：
 
 ```bash
-node ../NikkiGallery-Gates/src/cli.mjs all --repo ../NikkiGallery
-node ../NikkiGallery-Gates/src/cli.mjs docs:links --repo ../NikkiGallery
+node ../MeowStarMap-Gates/src/cli.mjs all --repo ../MeowStarMap
+node ../MeowStarMap-Gates/src/cli.mjs docs:links --repo ../MeowStarMap
 ```
 
 ## 命令速查
@@ -98,7 +98,7 @@ node ../NikkiGallery-Gates/src/cli.mjs docs:links --repo ../NikkiGallery
 1. 命令行参数 `--repo <path>`
 2. 环境变量 `NIKKI_GATE_TARGET_REPO`
 3. 从当前目录向上查找（同时含 `package.json` 与 `src/main`）
-4. 同级目录 `../NikkiGallery`
+4. 同级目录 `../MeowStarMap`（兼容 `../meowstarmap` / `../NikkiGallery` 等历史目录名）
 
 ## 目录结构
 

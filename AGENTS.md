@@ -25,7 +25,7 @@ npx vitest run --testTimeout=60000 --hookTimeout=60000
 npx tsc --noEmit -p tsconfig.json
 #   等价：npm run typecheck
 
-# 跑某项门禁（在产品仓库根，自动找同级 ../NikkiGallery-Gates）
+# 跑某项门禁（在产品仓库根，自动找同级 ../MeowStarMap-Gates）
 npm run gate -- docs:links
 npm run gate:all
 ```
@@ -35,7 +35,7 @@ npm run gate:all
 1. 命令行 `--repo <path>`
 2. 环境变量 `NIKKI_GATE_TARGET_REPO`
 3. 从 `cwd` 向上找「同时含 `package.json` 与 `src/main`」的目录
-4. 本项目**同级**目录 `../NikkiGallery`（兼容 `nikkigallery` / `MeowStarMap` / `meowstarmap`）
+4. 本项目**同级**目录 `../MeowStarMap`（兼容 `meowstarmap` / `NikkiGallery` / `nikkigallery`）
 
 四条都落空才报错，不回退到本项目自身（否则会把「没找到仓库」判成全部合规）。所以 `npx vitest run` 在本项目根直接跑即可，不需要额外配置。
 

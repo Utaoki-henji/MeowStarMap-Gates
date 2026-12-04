@@ -3,8 +3,8 @@
  * NiKiGallery 门禁 CLI —— 只用于「向主仓库提交 PR 前的硬性检查」。
  *
  * 用法：
- *   node ../NikkiGallery-Gates/src/cli.mjs <gate> [--repo <path>] [-- <透传参数>]
- *   node ../NikkiGallery-Gates/src/cli.mjs all  [--repo <path>]   # PR 前的完整门禁
+ *   node ../MeowStarMap-Gates/src/cli.mjs <gate> [--repo <path>] [-- <透传参数>]
+ *   node ../MeowStarMap-Gates/src/cli.mjs all  [--repo <path>]   # PR 前的完整门禁
  *
  * 设计：CLI 不 import 门禁实现，而是以子进程方式运行 src/gates/*.ts（经本包 tsx），
  * 这样每个门禁保持「可以单独跑」的形态，失败退出码原样透传。
@@ -65,7 +65,7 @@ function usage() {
     'NiKiGallery 门禁（可选项目；只在向主仓库提交 PR 前跑）',
     '',
     '用法:',
-    '  node ../NikkiGallery-Gates/src/cli.mjs <gate|all> [--repo <path>] [-- <参数>]',
+    '  node ../MeowStarMap-Gates/src/cli.mjs <gate|all> [--repo <path>] [-- <参数>]',
     '',
     '门禁:',
   ]

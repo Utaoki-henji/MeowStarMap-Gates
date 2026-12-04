@@ -1,7 +1,7 @@
 /**
  * CI（ubuntu-latest）宿主模拟配置 —— 归门禁仓所有，**不进 CI**。
  *
- * 跑法（产品仓根）：`node ../NikkiGallery-Gates/src/cli.mjs ci:linux -- <路径过滤>`
+ * 跑法（产品仓根）：`node ../MeowStarMap-Gates/src/cli.mjs ci:linux -- <路径过滤>`
  *
  * 刻意不复制一份测试作用域，而是从产品仓 `vitest.config.ts` 派生，再只追加 CI 装置 setup：
  * 复制 glob 会与真实 CI 面漂移。coverage 块整块去掉：模拟态读数不代表 CI 读数。
