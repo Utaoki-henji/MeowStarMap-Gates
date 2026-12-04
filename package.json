@@ -1,0 +1,29 @@
+{
+  "name": "nikkigallery-gates",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NiKiGallery 可选门禁集：只在向主仓库提交 PR 前做硬性检查",
+  "bin": {
+    "nk-gates": "src/cli.mjs"
+  },
+  "scripts": {
+    "gate": "node src/cli.mjs",
+    "gate:all": "node src/cli.mjs all",
+    "test": "vitest run --testTimeout=60000 --hookTimeout=60000",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "eslint": "^9.39.1",
+    "jsdom": "^29.1.1",
+    "prettier": "^3.10.1",
+    "tsx": "^4.20.7",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4",
+    "yaml": "^2.9.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
