@@ -48,9 +48,9 @@ describe('isProtectedPath：宿主架构范围', () => {
       'src/main/telemetry/reporter.test.ts',
       'src/shared/contracts/__tests__/media.test.ts',
       'src/renderer/src/env.d.ts',
-      'plugins-builtin/example-extension/index.tsx',
-      'examples/hello-plugin/src/index.jsx',
-      'meow-star-map-admin/server/src/app.ts',
+      'plugins/hello-plugin/src/index.jsx',
+      'plugins/nikki-decoder-plugin/src/background.ts',
+      'scripts/verify-release-artifacts.mjs',
       'package.json'
     ]) {
       expect(isProtectedPath(p), p).toBe(false)

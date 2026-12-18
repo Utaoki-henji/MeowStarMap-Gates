@@ -4,9 +4,9 @@
  * 按 monorepo 结构分项目执行：
  *   - meow-star-map/            客户端：typecheck + lint + test
  *   - meow-star-map/installer/  安装器：cargo fmt --check + cargo test
- *   - meow-star-map-admin/server/ 后台 API：typecheck + lint（有 MySQL 时再跑 test）
- *   - meow-star-map-admin/web/    管理前端：typecheck + lint + test
- * 另外始终对本次 diff 跑核心路径授权闸门。
+ *   - meow-star-map-admin/server/ 后台 API（仅本地保留该拆分目录时）：typecheck + lint + test
+ *   - meow-star-map-admin/web/    管理前端（同上）：typecheck + lint + test
+ * 另外始终对本次 diff 跑核心路径授权闸门。管理后台已拆分为独立私有仓库，当前主仓库默认不含该目录。
  *
  * 用法：
  *   node ../MeowStarMap-Gates/src/cli.mjs verify [--repo <workspace>]
@@ -29,6 +29,7 @@ import {
   SERVER_ROOT,
   WEB_ROOT,
   clientRelativePath,
+  isProjectRoot,
 } from '../repo-root'
 
 interface StepResult {
@@ -163,13 +164,18 @@ async function main(): Promise<void> {
       return !rel.startsWith('installer/')
     })
   const installerChanged = allProjects || changed.some((f) => underRoot(f, INSTALLER_ROOT))
-  const serverChanged = allProjects || changed.some((f) => underRoot(f, SERVER_ROOT))
-  const webChanged = allProjects || changed.some((f) => underRoot(f, WEB_ROOT))
+  const serverPresent = isProjectRoot(SERVER_ROOT)
+  const webPresent = isProjectRoot(WEB_ROOT)
+  const serverChanged = serverPresent && (allProjects || changed.some((f) => underRoot(f, SERVER_ROOT)))
+  const webChanged = webPresent && (allProjects || changed.some((f) => underRoot(f, WEB_ROOT)))
 
   log('[VERIFY] 变更后最小验证（只读）')
   log(`[VERIFY] workspace: ${ROOT}`)
   log(`[VERIFY] 模式: ${allProjects ? '全项目' : stagedOnly ? '暂存文件' : explicitFiles.length > 0 ? '指定文件' : '所有变更'}`)
   log(`[VERIFY] 影响面: 客户端=${clientChanged} 安装器=${installerChanged} 后台=${serverChanged} 前端=${webChanged}`)
+  if (!serverPresent && !webPresent) {
+    log('[VERIFY] 未发现 meow-star-map-admin/：管理后台已拆分为独立仓库，跳过后台与管理前端校验')
+  }
 
   runCoreGate(allProjects ? detectBase() : null)
 

@@ -20,16 +20,16 @@
 | Node.js | ≥ 20 |
 | 产品仓库 | 与本仓库同级检出（默认 `../MeowStarMap`），或 `--repo` / 环境变量指定 workspace 根 |
 | 客户端依赖 | `meow-star-map/node_modules` 已安装（插件门禁会复用宿主 schema / installFromZip / esbuild） |
-| 后台依赖 | `meow-star-map-admin/server|web/node_modules`（框架全量校验用） |
+| 后台依赖 | 可选；本地保留 `meow-star-map-admin/server|web/node_modules` 时框架全量校验附带后台 |
 | Rust | 安装器有改动时需 `cargo` 在 PATH（或在 `%USERPROFILE%\.cargo\bin`） |
 | MySQL | 可选；探测不到 127.0.0.1:3306 时后台测试自动跳过，可 `GATES_FORCE_DB_TESTS=1` 强制 |
 
 目标仓库支持两种形态：
 
-1. **当前 monorepo**：根下有 `meow-star-map/`（客户端）与 `meow-star-map-admin/`；
+1. **当前 monorepo**：根下有 `meow-star-map/`（客户端）；管理后台已拆分为独立私有仓库，仅在本地保留 `meow-star-map-admin/` 时可选参与校验；
 2. **旧单仓**：根下直接是 `package.json` + `src/main`（历史兼容）。
 
-workspace 根用于 docs / README / AGENTS；门禁内部自动派生客户端、后台、安装器根目录。
+workspace 根用于 docs / README / AGENTS；门禁内部自动派生客户端、安装器根目录，后台目录存在时再派生后台 / 管理前端。
 
 ## 快速开始
 
@@ -40,7 +40,7 @@ npm install
 # 框架 / 宿主改动（含全项目 typecheck/lint/test + 核心路径授权 + 文档链接）
 npm run gate:framework
 
-# 插件改动（默认校验 meow-star-map/examples/hello-plugin）
+# 插件改动（默认校验 meow-star-map/plugins/hello-plugin）
 npm run gate:plugin
 
 # PR 前完整门禁
@@ -58,7 +58,7 @@ node ../MeowStarMap-Gates/src/cli.mjs plugin --repo ../MeowStarMap -- --plugin <
 
 | 门禁 | 内容 |
 | --- | --- |
-| `verify` | 按本次改动范围校验：客户端 / 后台 API / 管理前端 / 安装器 + 核心路径闸门 |
+| `verify` | 按本次改动范围校验：客户端 / 安装器（后台目录存在时含后台 API / 管理前端）+ 核心路径闸门 |
 | `verify:staged` | 只按暂存区改动决定校验范围（pre-commit） |
 | `verify:full` | 全项目校验（PR 前；核心路径按 `upstream/main...HEAD` 分支 diff） |
 | `core-gate` | 宿主架构核心路径授权（工作区 diff） |
@@ -69,7 +69,7 @@ node ../MeowStarMap-Gates/src/cli.mjs plugin --repo ../MeowStarMap -- --plugin <
 
 ### 框架 / 宿主门禁
 
-- **校验矩阵**：客户端 `typecheck + lint + test`；后台 API `typecheck + lint + test`；管理前端 `typecheck + lint + test`；安装器 `cargo fmt --check + cargo test`。
+- **校验矩阵**：客户端 `typecheck + lint + test`；安装器 `cargo fmt --check + cargo test`；本地保留 `meow-star-map-admin/` 时追加后台 API 与管理前端 `typecheck + lint + test`（管理后台拆分后的主仓库默认跳过）。
 - **核心路径（受保护）**：`src/main`、`src/preload`、`src/renderer`、`src/shared/contracts|plugin-kernel|plugin-sdk|theme`、`plugins-builtin/core-ui`（`.ts/.tsx/.css`，测试与 `.d.ts` 豁免）。
 - **授权规则**：
   - 本地 diff / pre-commit：受保护文件有实质改动时，同批 diff 需新增 `// @core-change: <本次真实原因>`（CSS 用 `/* @core-change: ... */`）。
@@ -79,16 +79,19 @@ node ../MeowStarMap-Gates/src/cli.mjs plugin --repo ../MeowStarMap -- --plugin <
 
 ### 插件门禁
 
-默认目标：`meow-star-map/examples/hello-plugin`；用 `-- --plugin <dir>` 校验其他插件工程。
+默认目标：`meow-star-map/plugins/hello-plugin`；用 `-- --plugin <dir>` 校验其他插件工程。
 
 依次执行：
 
-1. **manifest**：宿主 zod schema、引擎范围（`satisfiesEngine`）、`kind=extension`、`type=renderer`。
-2. **源码约束**：禁止 import 宿主源码（`@shared/`）、Electron、`react-dom`；禁止占用 `core:` 前缀。
-3. **构建**：存在 `npm run build` 时执行；校验 `manifest.entry` 产物存在。
-4. **激活冒烟**：用桩 `MSM_HOST` 求值 IIFE，调用 `activate(ctx)`，检查贡献 id 与 `slots`（`page` / `sidebar.entry` / `gallery.view`）一致；产物不得打入 React/ReactDOM。
-5. **打包**：优先执行插件自己的 `npm run pack`；没有则用 `fflate` 按 `manifest.json + dist/` 组包。
-6. **真实安装**：调用产品仓 `installFromZip`，校验包大小、路径安全、manifest、入口与注册表写入。
+1. **manifest**：宿主 zod schema、引擎范围（`satisfiesEngine`）、`kind=extension`、`type=renderer|hybrid|main-process`；校验重复的 `slots` / `permissions`、未知权限、`manifest.icon` 文件存在与 512KB 上限（未声明图标给出提醒）。
+2. **源码约束**：禁止 import 宿主源码（`@shared/`）、Electron；禁止占用 `core:` 前缀（`react-dom` 允许但必须经 `MSM_HOST` 注入）。
+3. **构建**：存在 `npm run build` 时执行；校验 renderer 的 `manifest.entry`、后台的 `background.entry` 与 `icon` 产物存在。
+4. **声明与权限审查**：
+   - 按源码实际能力调用核对 `permissions`：漏声明或声明未使用（过度索取）都失败；`ctx.net.serve` 必须声明 `listeners`，`ctx.handlers.register` 必须声明 `main.handlers` 插槽。
+   - `renderer` / `hybrid` 用桩 `MSM_HOST` 求值 IIFE，调用 `activate(ctx)`，检查贡献字段完整、贡献 id 与 `slots`（`page` / `sidebar.entry` / `gallery.view` / `settings.section` / `media.actions` / `page.widget`）一致；可见页面的 `menu.icon` 必填且须为宿主内置图标名（`settings` / `chart` / `map` / `store` / `shield`），`menu.parent` 须为已知分组。
+   - `hybrid` / `main-process` 校验后台入口导出 `activate(ctx)`；构建产物不得打入 React/ReactDOM。
+5. **打包**：优先执行插件自己的 `npm run pack`；没有则用 `fflate` 按 `manifest.json + dist/` 与入口/图标文件组包。
+6. **真实安装**：调用产品仓 `installFromZip`（含预留内置名与签名校验选项），校验包大小、路径安全、manifest、入口与注册表写入。
 
 ## 目标仓库解析
 

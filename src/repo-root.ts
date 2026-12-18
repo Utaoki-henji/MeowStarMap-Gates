@@ -108,6 +108,11 @@ export const CLIENT_ROOT = isWorkspaceRoot(ROOT)
 export const ADMIN_ROOT = path.join(ROOT, ADMIN_DIR)
 export const SERVER_ROOT = path.join(ADMIN_ROOT, 'server')
 export const WEB_ROOT = path.join(ADMIN_ROOT, 'web')
+
+/** 子项目是否存在（含 package.json）；管理后台已拆分为独立仓库，仅本地保留该目录时才参与门禁 */
+export function isProjectRoot(dir: string): boolean {
+  return existsFile(path.join(dir, 'package.json'))
+}
 export const INSTALLER_ROOT = path.join(CLIENT_ROOT, 'installer')
 
 /** git 路径是 workspace 相对；转成客户端相对路径（不在客户端下返回 null） */
