@@ -91,7 +91,8 @@ node ../MeowStarMap-Gates/src/cli.mjs plugin --repo ../MeowStarMap -- --plugin <
    - `renderer` / `hybrid` 用桩 `MSM_HOST` 求值 IIFE，调用 `activate(ctx)`，检查贡献字段完整、贡献 id 与 `slots`（`page` / `sidebar.entry` / `gallery.view` / `settings.section` / `media.actions` / `page.widget`）一致；可见页面的 `menu.icon` 必填且须为宿主内置图标名（`settings` / `chart` / `map` / `store` / `shield`），`menu.parent` 须为已知分组。
    - `hybrid` / `main-process` 校验后台入口导出 `activate(ctx)`；构建产物不得打入 React/ReactDOM。
 5. **打包**：优先执行插件自己的 `npm run pack`；没有则用 `fflate` 按 `manifest.json + dist/` 与入口/图标文件组包。
-6. **真实安装**：调用产品仓 `installFromZip`（含预留内置名与签名校验选项），校验包大小、路径安全、manifest、入口与注册表写入。
+6. **体积规范**：以门禁实际产出的插件安装包（zip，即插件 `npm run pack` 的产物或门禁自行组包的 zip）大小为准——≤20MB 通过；>20MB 输出 warning 但不阻断，并在门禁汇总中列出；>50MB 输出 error 并直接阻断门禁（不得继续安装/发布）。阈值严于宿主安装器的硬上限，超规包在门禁阶段即被拦下。
+7. **真实安装**：调用产品仓 `installFromZip`（含预留内置名与签名校验选项），校验包大小、路径安全、manifest、入口与注册表写入。
 
 ## 目标仓库解析
 

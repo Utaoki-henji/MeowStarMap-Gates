@@ -61,7 +61,8 @@ npm run gate -- plugin -- --plugin <插件目录>
 4. 按源码能力调用核对权限：漏声明或声明未使用（过度索取）都失败；`ctx.net.serve` 须有 `listeners`、`ctx.handlers.register` 须有 `main.handlers`
 5. `renderer` / `hybrid` 用桩 `MSM_HOST` 求值 IIFE，`activate(ctx)` 成功；贡献字段完整且与 `slots` 一致；可见页面必须声明有效的 `menu.icon`；`hybrid` / `main-process` 校验后台入口导出 `activate(ctx)`；产物不得打入 React
 6. 打包：优先插件 `npm run pack`，否则用 `fflate` 组包
-7. 调用宿主真实 `installFromZip` 校验大小 / 路径 / manifest / 入口 / 注册表
+7. 体积规范：以实际产出的插件 zip 大小为准，>20MB 警告（不阻断），>50MB 失败阻断；警告会出现在门禁汇总里
+8. 调用宿主真实 `installFromZip` 校验大小 / 路径 / manifest / 入口 / 注册表
 
 ## docs/
 

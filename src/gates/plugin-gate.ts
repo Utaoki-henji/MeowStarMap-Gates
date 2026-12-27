@@ -7,7 +7,8 @@
  *   3. 构建：执行插件自己的 npm run build，校验入口与后台入口产物存在
  *   4. 激活：renderer/hybrid 用桩 MSM_HOST 求值 IIFE 并检查贡献与 slots 一致；hybrid/main-process 校验后台入口导出
  *   5. 打包：优先跑插件自己的 npm run pack；没有则用 fflate 按 manifest + dist/入口组包
- *   6. 安装：调用产品仓真实的 installFromZip 校验包结构/大小/路径安全
+ *   6. 体积规范：以产出的插件 zip 为准，>20MB 警告但不阻断，>50MB 失败阻断
+ *   7. 安装：调用产品仓真实的 installFromZip 校验包结构/大小/路径安全
  *
  * 用法：
  *   node ../MeowStarMap-Gates/src/cli.mjs plugin [--repo <workspace>] [-- --plugin <dir>]
@@ -20,9 +21,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CLIENT_ROOT, ROOT } from '../repo-root'
+import { checkPluginPackageFile } from './plugin-package-size'
 
 const DEFAULT_PLUGIN_DIR = path.join(CLIENT_ROOT, 'plugins', 'hello-plugin')
-const MAX_ZIP_BYTES = 20 * 1024 * 1024
 const MAX_PLUGIN_ICON_BYTES = 512 * 1024
 
 /** 宿主菜单图标注册表（见 App.tsx menuIcon），未知名称会静默回落默认图标 */
@@ -72,7 +73,10 @@ function ok(message: string): void {
   console.log(`[PLUGIN-GATE] ✓ ${message}`)
 }
 
+const warnings: string[] = []
+
 function warn(message: string): void {
+  warnings.push(message)
   console.warn(`[PLUGIN-GATE] ⚠ ${message}`)
 }
 
@@ -234,8 +238,6 @@ async function makeZip(pluginDir: string, manifest: Record<string, any>, outFile
   }
   if (Object.keys(files).length <= 1) fail('构建后没有可打包产物')
   writeFileSync(outFile, zipSync(files))
-  const size = statSync(outFile).size
-  if (size > MAX_ZIP_BYTES) fail(`插件包超过 20MB：${size}`)
   return outFile
 }
 
@@ -660,7 +662,10 @@ async function main(): Promise<void> {
     } else {
       zipPath = await makeZip(pluginDir, manifest, path.join(tmp, `${manifest.name}.zip`))
     }
-    ok(`插件包就绪（${path.relative(pluginDir, zipPath)}）`)
+    const sizeCheck = checkPluginPackageFile(zipPath)
+    if (sizeCheck.level === 'error') fail(sizeCheck.message)
+    if (sizeCheck.level === 'warn') warn(sizeCheck.message)
+    ok(`插件包就绪（${path.relative(pluginDir, zipPath)}，${sizeCheck.sizeText}）`)
 
     const installer = await importClientModule<InstallerModule>('src/main/plugins/installer.ts')
     const storeModule = await importClientModule<StoreModule>('src/main/plugins/external-store.ts')
@@ -679,7 +684,9 @@ async function main(): Promise<void> {
     rmSync(tmp, { recursive: true, force: true })
   }
 
-  console.log('\n[PLUGIN-GATE] ✓ 插件门禁全部通过')
+  const warningSummary = warnings.length > 0 ? `（${warnings.length} 条警告）` : ''
+  console.log(`\n[PLUGIN-GATE] ✓ 插件门禁全部通过${warningSummary}`)
+  for (const message of warnings) console.log(`[PLUGIN-GATE] ⚠ 警告：${message}`)
 }
 
 main().catch((error) => {
