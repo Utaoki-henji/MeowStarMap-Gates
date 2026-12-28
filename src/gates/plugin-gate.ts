@@ -471,6 +471,9 @@ async function main(): Promise<void> {
     fail(`引擎范围不匹配：插件要求 ${manifest.engines.meowStarMap}，当前客户端 ${clientPkg.version}`)
   }
   if (manifest.kind !== 'extension') fail('第三方插件必须是 kind=extension')
+  if (manifest.background?.mode === 'scheduled' && !manifest.background.schedule) {
+    fail('scheduled 模式必须声明 schedule.intervalMinutes；仅 handler 按需调用请使用 mode: on-demand')
+  }
   if (!['renderer', 'hybrid', 'main-process'].includes(manifest.type)) {
     fail(`不支持的插件类型：${manifest.type}`)
   }
