@@ -54,7 +54,7 @@ const CAPABILITY_RULES: ReadonlyArray<{ permission: string; pattern: RegExp }> =
   { permission: 'net.listen', pattern: /\bnet\s*\.\s*serve\b/ },
   { permission: 'net.probe', pattern: /\bnet\s*\.\s*probe\b/ },
   { permission: 'net.p2p', pattern: /\bnet\s*\.\s*p2p\b/ },
-  { permission: 'library.read', pattern: /\blibrary\s*\.\s*(?:list|get|count)\b/ },
+  { permission: 'library.read', pattern: /\blibrary\s*\.\s*(?:list|get|getMany|count)\b/ },
   { permission: 'library.write', pattern: /\blibrary\s*\.\s*(?:trash|restore|rename|transfer)\b/ },
   { permission: 'library.delete', pattern: /\blibrary\s*\.\s*(?:permanentDelete|emptyTrash)\b/ },
   { permission: 'library.import', pattern: /\blibrary\s*\.\s*import\b/ },
@@ -171,6 +171,7 @@ async function importClientModule<T>(relativePath: string): Promise<T> {
 
 interface ManifestModule {
   validateManifest(raw: unknown): Record<string, any>
+  validatePluginSettingsDeclaration(raw: unknown): unknown
   satisfiesEngine(range: string, version: string): boolean
 }
 
@@ -455,16 +456,23 @@ async function main(): Promise<void> {
 
   if (!existsSync(path.join(pluginDir, 'manifest.json'))) fail(`缺少 manifest.json：${pluginDir}`)
   const jsonManifest = JSON.parse(readFileSync(path.join(pluginDir, 'manifest.json'), 'utf8'))
-  const { validateManifest, satisfiesEngine } = await importClientModule<ManifestModule>(
-    'src/shared/plugin-kernel/manifest.ts',
-  )
+  const {
+    validateManifest,
+    validatePluginSettingsDeclaration,
+    satisfiesEngine,
+  } = await importClientModule<ManifestModule>('src/shared/plugin-kernel/manifest.ts')
   let manifest: Record<string, any>
   try {
     manifest = validateManifest(jsonManifest)
   } catch (error) {
     fail(`manifest 校验失败：${String(error)}`)
   }
-  ok('manifest 通过宿主 schema')
+  try {
+    validatePluginSettingsDeclaration(jsonManifest.settings)
+  } catch (error) {
+    fail(`manifest.settings 声明校验失败：${error instanceof Error ? error.message : String(error)}`)
+  }
+  ok('manifest 通过宿主 schema（含 settings 声明校验）')
 
   const clientPkg = JSON.parse(readFileSync(path.join(CLIENT_ROOT, 'package.json'), 'utf8'))
   if (!satisfiesEngine(manifest.engines.meowStarMap, clientPkg.version)) {
@@ -540,6 +548,9 @@ async function main(): Promise<void> {
   }
   if (capabilities.registersHandlers && !slots.has('main.handlers')) {
     fail('后台注册了 handler 但 manifest.slots 未声明 main.handlers')
+  }
+  if (manifest.background?.afterScan && !capabilities.registersHandlers) {
+    fail('manifest.background.afterScan 声明了扫描后任务但后台未注册 handler')
   }
   const missingPermissions = [...capabilities.permissions].filter(
     (permission) => !declaredPermissions.includes(permission),
@@ -618,6 +629,9 @@ async function main(): Promise<void> {
         fail('registerSettingsSection 缺少 id/title/component')
       }
     }
+    if (contributions.settings.length > 0) {
+      warn('使用了已弃用的 registerSettingsSection（settings.section），请改用 manifest.settings 声明设置项')
+    }
     for (const action of contributions.mediaActions) {
       if (!action?.id || !action?.label || typeof action?.run !== 'function') {
         fail('registerMediaAction 缺少 id/label/run')
@@ -626,6 +640,9 @@ async function main(): Promise<void> {
     for (const widget of contributions.widgets) {
       if (!widget?.id || !widget?.pageId || typeof widget?.component !== 'function') {
         fail('registerPageWidget 缺少 id/pageId/component')
+      }
+      if (widget.size !== undefined && !['auto', 'full'].includes(String(widget.size))) {
+        fail(`页面小组件 ${widget.id} 的 size 非法：${widget.size}（可选 auto / full）`)
       }
     }
     for (const theme of contributions.themes) {
