@@ -45,6 +45,7 @@ const KNOWN_PERMISSIONS = new Set([
   'files.write',
   'handlers.call',
   'identity',
+  'ai.infer',
 ])
 
 /** 源代码里的能力调用 → 清单权限；用于发现漏声明与过度索取 */
@@ -62,6 +63,7 @@ const CAPABILITY_RULES: ReadonlyArray<{ permission: string; pattern: RegExp }> =
   { permission: 'files.write', pattern: /\bfiles\s*\.\s*(?:writeBase64|appendBase64|remove)\b/ },
   { permission: 'handlers.call', pattern: /\bhandlers\s*\.\s*callOther\b/ },
   { permission: 'identity', pattern: /\bctx\s*\.\s*identity\b/ },
+  { permission: 'ai.infer', pattern: /\bai\s*\.\s*run\b/ },
 ]
 
 function fail(message: string): never {
@@ -148,6 +150,23 @@ function walkFiles(dir: string): string[] {
   }
   return out
 }
+
+function findBundledModelFiles(pluginDir: string): string[] {
+  const ignored = new Set(['node_modules', '.git', '.idea', 'release'])
+  const found: string[] = []
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (!ignored.has(entry.name)) walk(path.join(dir, entry.name))
+      } else if (entry.isFile() && /\.(?:onnx|pt|pth|safetensors|gguf|tflite)$/i.test(entry.name)) {
+        found.push(path.relative(pluginDir, path.join(dir, entry.name)).replace(/\\/g, '/'))
+      }
+    }
+  }
+  walk(pluginDir)
+  return found
+}
+
 
 function run(command: string, args: string[], cwd: string, label: string): void {
   console.log(`[PLUGIN-GATE] ▶ ${label}`)
@@ -514,6 +533,9 @@ async function main(): Promise<void> {
       if (/id\s*:\s*['"]core:/.test(text)) {
         offenders.push(`${rel}: 第三方插件不得占用 core: 前缀`)
       }
+      if (/\b(?:onnxruntime-(?:web|node)|@tensorflow\/tfjs|@xenova\/transformers|node-llama-cpp)\b/.test(text)) {
+        offenders.push(`${rel}: 不得内置端侧推理引擎，请使用宿主 ctx.ai`)
+      }
     }
     if (offenders.length > 0) fail(`源码约束不通过：\n  ${offenders.join('\n  ')}`)
     ok('源码未引用宿主源码/Electron，也未占用 core: 前缀')
@@ -537,6 +559,12 @@ async function main(): Promise<void> {
   ok(`构建产物存在（${builtLabels.join('、')}）`)
   checkManifestIcon(pluginDir, manifest)
 
+  const bundledModels = findBundledModelFiles(pluginDir)
+  if (bundledModels.length > 0) {
+    fail(
+      `插件不得自带端侧模型权重：${bundledModels.join('、')}；请在 manifest 中声明 ai.tasks + ai.infer 权限，通过宿主 ctx.ai 统一入口使用宿主管理的模型`
+    )
+  }
   const codeFiles = collectCodeFiles(pluginDir, entryPath, backgroundPath)
   const capabilities = scanCapabilities(codeFiles)
   const unknownPermissions = declaredPermissions.filter((permission) => !KNOWN_PERMISSIONS.has(permission))

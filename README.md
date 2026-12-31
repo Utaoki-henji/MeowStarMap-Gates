@@ -83,8 +83,8 @@ node ../MeowStarMap-Gates/src/cli.mjs plugin --repo ../MeowStarMap -- --plugin <
 
 依次执行：
 
-1. **manifest**：宿主 zod schema、引擎范围（`satisfiesEngine`）、`kind=extension`、`type=renderer|hybrid|main-process`；校验 `manifest.settings` 声明（禁止浮窗/更新检查/主题材质等违规项）、重复的 `slots` / `permissions`、未知权限、`manifest.icon` 文件存在与 512KB 上限（未声明图标给出提醒）。
-2. **源码约束**：禁止 import 宿主源码（`@shared/`）、Electron；禁止占用 `core:` 前缀（`react-dom` 允许但必须经 `MSM_HOST` 注入）。
+1. **manifest**：宿主 zod schema、引擎范围（`satisfiesEngine`）、`kind=extension`、`type=renderer|hybrid|main-process`；校验 `manifest.settings` 声明（禁止浮窗/更新检查/主题材质等违规项）、`manifest.ai` 任务声明与 `ai.infer` 权限配对、重复的 `slots` / `permissions`、未知权限、`manifest.icon` 文件存在与 512KB 上限（未声明图标给出提醒）。
+2. **源码约束**：禁止 import 宿主源码（`@shared/`）、Electron；禁止占用 `core:` 前缀（`react-dom` 允许但必须经 `MSM_HOST` 注入）；禁止内置推理引擎（`onnxruntime-*`、`@tensorflow/tfjs`、`@xenova/transformers`、`node-llama-cpp`）与模型权重文件（`.onnx/.pt/.pth/.safetensors/.gguf/.tflite`），本机 AI 必须经 `manifest.ai` + `ai.infer` 使用宿主 `ctx.ai`。
 3. **构建**：存在 `npm run build` 时执行；校验 renderer 的 `manifest.entry`、后台的 `background.entry` 与 `icon` 产物存在。
 4. **声明与权限审查**：
    - 按源码实际能力调用核对 `permissions`：漏声明或声明未使用（过度索取）都失败；`ctx.net.serve` 必须声明 `listeners`，`ctx.handlers.register` 必须声明 `main.handlers` 插槽；声明 `background.afterScan` 时后台必须实际注册 handler。
