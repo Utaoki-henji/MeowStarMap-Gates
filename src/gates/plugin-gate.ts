@@ -46,6 +46,7 @@ const KNOWN_PERMISSIONS = new Set([
   'handlers.call',
   'identity',
   'ai.infer',
+  'paper.read',
 ])
 
 /** 源代码里的能力调用 → 清单权限；用于发现漏声明与过度索取 */
@@ -64,6 +65,7 @@ const CAPABILITY_RULES: ReadonlyArray<{ permission: string; pattern: RegExp }> =
   { permission: 'handlers.call', pattern: /\bhandlers\s*\.\s*callOther\b/ },
   { permission: 'identity', pattern: /\bctx\s*\.\s*identity\b/ },
   { permission: 'ai.infer', pattern: /\bai\s*\.\s*run\b/ },
+  { permission: 'paper.read', pattern: /\bpaper\s*\.\s*(?:notebook|suitList)\b/ },
 ]
 
 function fail(message: string): never {
